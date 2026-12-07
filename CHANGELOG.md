@@ -4,6 +4,19 @@
 
 ### Added
 
+- W2, run approval and isolation baseline (ADR 0001):
+  - `services/runtime-agent`: a stdlib-only agent, launched by file path with `python -I`, that reports the environment from package metadata.
+  - Isolation capability probe and full approval disclosure, with immutable hashed approvals bound to the disclosed isolation.
+  - Run supervisor:
+    - Windows Job Object (kill-on-close, memory and process limits) or a POSIX process group, plus network namespace where available;
+    - scrubbed environment and private temp HOME;
+    - bounded stdout and stderr tails;
+    - a dedicated events channel with supervisor-stamped envelopes;
+    - a synthesized `run.stopped` event;
+    - one active run at a time, and interrupted-run recovery.
+  - Runtime and run endpoints, with migration `0003`.
+  - Origin and content-type guard against cross-site state-changing requests.
+
 - W1, scanner and static discovery:
   - `packages/adapter-sdk`: the adapter contract, plus a bounded read-only `ProjectSnapshot`.
   - `services/analysis-worker` (`observatory_scanner`) scanner:

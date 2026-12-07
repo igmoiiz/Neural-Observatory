@@ -1,0 +1,221 @@
+"""Runtime endpoints: capabilities, interpreter discovery, approvals and runs."""
+
+import json
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from observatory_api.deps import get_session
+from observatory_api.errors import ApiError, not_found
+from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun, Project
+from observatory_api.runtime.capabilities import IsolationCapabilities
+from observatory_api.runtime.config import (
+    ConfigError,
+    Disclosure,
+    ExecutionRequest,
+    build_disclosure,
+    resolve_config,
+)
+from observatory_api.runtime.interpreters import InterpreterCandidate, find_interpreters
+from observatory_api.runtime.supervisor import RunError, RunSupervisor, scrubbed_environment
+
+router = APIRouter(tags=["runtime"])
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+class ApprovalOut(BaseModel):
+    id: str
+    project_id: str
+    config_hash: str
+    created_at: datetime
+    disclosure: Disclosure
+
+
+class RunCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    approval_id: str
+
+
+class RunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    approval_id: str
+    status: str
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    exit_code: int | None
+    stop_reason: str | None
+    error_code: str | None
+    error_message: str | None
+    isolation: dict[str, Any] | None
+    stdout_tail: str | None
+    stderr_tail: str | None
+
+
+class EventsPage(BaseModel):
+    items: list[dict[str, Any]]
+    next_after: int | None
+
+
+def _supervisor(request: Request) -> RunSupervisor:
+    return request.app.state.run_supervisor
+
+
+def _capabilities(request: Request) -> IsolationCapabilities:
+    return request.app.state.capabilities()
+
+
+def _project(session: Session, project_id: str) -> Project:
+    project = session.get(Project, project_id)
+    if project is None:
+        raise not_found("project", project_id)
+    return project
+
+
+def _disclose(request: Request, session: Session, project_id: str, body: ExecutionRequest):
+    project = _project(session, project_id)
+    try:
+        config = resolve_config(body, project.id, project.root_path, _capabilities(request))
+    except ConfigError as exc:
+        raise ApiError(422, exc.code, str(exc)) from exc
+    except OSError as exc:
+        raise ApiError(422, "root_missing", "the project root no longer exists") from exc
+    with tempfile.TemporaryDirectory() as tmp:
+        env_names = sorted(scrubbed_environment(config.interpreter, Path(tmp)))
+    return build_disclosure(config, env_names)
+
+
+def _approval_out(record: ExecutionApproval) -> ApprovalOut:
+    return ApprovalOut(
+        id=record.id,
+        project_id=record.project_id,
+        config_hash=record.config_hash,
+        created_at=record.created_at,
+        disclosure=Disclosure.model_validate_json(record.disclosure),
+    )
+
+
+def _run_out(run: ExecutionRun) -> RunOut:
+    data = {c: getattr(run, c) for c in RunOut.model_fields if c != "isolation"}
+    data["isolation"] = json.loads(run.isolation) if run.isolation else None
+    return RunOut(**data)
+
+
+@router.get("/runtime/capabilities", response_model=IsolationCapabilities)
+def capabilities(request: Request) -> IsolationCapabilities:
+    return _capabilities(request)
+
+
+@router.get("/projects/{project_id}/interpreters", response_model=list[InterpreterCandidate])
+def interpreters(project_id: str, session: SessionDep) -> list[InterpreterCandidate]:
+    """Candidate interpreters found from pyvenv.cfg files. Nothing is launched."""
+    return find_interpreters(_project(session, project_id).root_path)
+
+
+@router.post("/projects/{project_id}/approvals/preview", response_model=Disclosure)
+def preview_approval(
+    project_id: str, body: ExecutionRequest, request: Request, session: SessionDep
+) -> Disclosure:
+    """Show exactly what would run. Creates nothing and runs nothing."""
+    return _disclose(request, session, project_id, body)
+
+
+@router.post("/projects/{project_id}/approvals", status_code=201, response_model=ApprovalOut)
+def create_approval(
+    project_id: str, body: ExecutionRequest, request: Request, session: SessionDep
+) -> ApprovalOut:
+    """Record the user's explicit approval of this exact configuration."""
+    disclosure = _disclose(request, session, project_id, body)
+    record = ExecutionApproval(
+        project_id=project_id,
+        config_hash=disclosure.config_hash,
+        config=disclosure.config.model_dump_json(),
+        disclosure=disclosure.model_dump_json(),
+    )
+    session.add(record)
+    session.commit()
+    return _approval_out(record)
+
+
+@router.get("/approvals/{approval_id}", response_model=ApprovalOut)
+def get_approval(approval_id: str, session: SessionDep) -> ApprovalOut:
+    record = session.get(ExecutionApproval, approval_id)
+    if record is None:
+        raise not_found("approval", approval_id)
+    return _approval_out(record)
+
+
+@router.post("/runs", status_code=201, response_model=RunOut)
+def create_run(body: RunCreate, session: SessionDep) -> RunOut:
+    approval = session.get(ExecutionApproval, body.approval_id)
+    if approval is None:
+        raise not_found("approval", body.approval_id)
+    run = ExecutionRun(project_id=approval.project_id, approval_id=approval.id, status="created")
+    session.add(run)
+    session.commit()
+    return _run_out(run)
+
+
+@router.get("/runs/{run_id}", response_model=RunOut)
+def get_run(run_id: str, session: SessionDep) -> RunOut:
+    run = session.get(ExecutionRun, run_id)
+    if run is None:
+        raise not_found("run", run_id)
+    return _run_out(run)
+
+
+@router.post("/runs/{run_id}/start", status_code=202, response_model=RunOut)
+def start_run(run_id: str, request: Request, session: SessionDep) -> RunOut:
+    run = session.get(ExecutionRun, run_id)
+    if run is None:
+        raise not_found("run", run_id)
+    try:
+        _supervisor(request).start(session, run)
+    except RunError as exc:
+        raise ApiError(exc.status, exc.code, exc.message) from exc
+    session.refresh(run)
+    return _run_out(run)
+
+
+@router.post("/runs/{run_id}/stop", status_code=202, response_model=RunOut)
+def stop_run(run_id: str, request: Request, session: SessionDep) -> RunOut:
+    run = session.get(ExecutionRun, run_id)
+    if run is None:
+        raise not_found("run", run_id)
+    if not _supervisor(request).stop(run_id):
+        raise ApiError(409, "run_not_active", f"run is {run.status}")
+    return _run_out(run)
+
+
+@router.get("/runs/{run_id}/events", response_model=EventsPage)
+def run_events(
+    run_id: str,
+    session: SessionDep,
+    after: Annotated[int, Query(ge=-1)] = -1,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> EventsPage:
+    """Events with sequence > ``after`` (replay after reconnect)."""
+    if session.get(ExecutionRun, run_id) is None:
+        raise not_found("run", run_id)
+    rows = list(
+        session.scalars(
+            select(ExecutionEvent)
+            .where(ExecutionEvent.run_id == run_id, ExecutionEvent.sequence > after)
+            .order_by(ExecutionEvent.sequence)
+            .limit(limit + 1)
+        )
+    )
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return EventsPage(
+        items=[json.loads(r.payload) for r in rows],
+        next_after=rows[-1].sequence if more else None,
+    )

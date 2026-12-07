@@ -439,6 +439,14 @@ Models:
 - `POST /models/{id}/trace`
 - `GET /models/{id}/architecture`
 
+Runtime (W2, implemented):
+
+- `GET /runtime/capabilities`: the isolation this machine actually enforces
+- `GET /projects/{id}/interpreters`: venv interpreters found from `pyvenv.cfg`, never launched
+- `POST /projects/{id}/approvals/preview`: full disclosure; creates nothing
+- `POST /projects/{id}/approvals`: immutable approval of one exact configuration
+- `GET /approvals/{id}`
+
 Runs:
 
 - `POST /runs`
