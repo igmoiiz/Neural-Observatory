@@ -6,8 +6,6 @@ from pydantic import ValidationError
 
 from no_ir import ArchitectureGraph, find_graph_issues
 
-from .conftest import make_node
-
 
 def build(data: dict[str, Any]) -> ArchitectureGraph:
     return ArchitectureGraph.model_validate(data)
@@ -190,5 +188,5 @@ def test_multiple_provenance_kinds_on_one_node(graph_data):
     assert kinds == {"user_defined", "static"}
 
 
-def test_make_node_helper_ids_are_distinct():
+def test_make_node_helper_ids_are_distinct(make_node):
     assert make_node("a", "Linear")["id"] != make_node("b", "Linear")["id"]

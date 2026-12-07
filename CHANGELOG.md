@@ -4,6 +4,18 @@
 
 ### Added
 
+- Phase 1:
+  - `packages/event-schema` 0.1.0: typed runtime events, sequence tracking, bounded parsing, committed JSON Schema.
+  - `services/api` 0.1.0: FastAPI skeleton (loopback only, Host allowlist, error format, request IDs, cursor pagination), projects endpoints, read-only NO-IR graph endpoints, SQLite storage with Alembic migration `0001`.
+- AtlasLLM validation pinned to commit `d579d537`.
+- Duration estimate in `docs/architecture/phase-0-design.md` §11.
+
+### Fixed
+
+- CI checkout: the repository uses SHA-256 object IDs, which `actions/checkout` cannot fetch, so CI now checks out with plain git.
+
+### Phase 0
+
 - Phase 0 technical design (`docs/architecture/phase-0-design.md`).
 - ADR 0006: uv workspace.
 - `packages/no-ir` 0.1.0, containing:

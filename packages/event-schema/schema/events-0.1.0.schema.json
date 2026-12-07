@@ -1,0 +1,769 @@
+{
+  "$defs": {
+    "EnvironmentInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "frameworks": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Frameworks",
+          "type": "object"
+        },
+        "interpreter": {
+          "minLength": 1,
+          "title": "Interpreter",
+          "type": "string"
+        },
+        "python_version": {
+          "minLength": 1,
+          "title": "Python Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interpreter",
+        "python_version"
+      ],
+      "title": "EnvironmentInfo",
+      "type": "object"
+    },
+    "NodeActivation": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "const": "runtime",
+          "default": "runtime",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/NodeActivationPayload"
+        },
+        "project_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "node.activation",
+          "default": "node.activation",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "project_id",
+        "sequence",
+        "timestamp",
+        "payload"
+      ],
+      "title": "NodeActivation",
+      "type": "object"
+    },
+    "NodeActivationPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "graph_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Graph Id",
+          "type": "string"
+        },
+        "node_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Node Id",
+          "type": "string"
+        },
+        "output_index": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Output Index",
+          "type": "integer"
+        },
+        "step": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step"
+        },
+        "summary": {
+          "$ref": "#/$defs/TensorSummary"
+        }
+      },
+      "required": [
+        "graph_id",
+        "node_id",
+        "summary"
+      ],
+      "title": "NodeActivationPayload",
+      "type": "object"
+    },
+    "RunStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "const": "runtime",
+          "default": "runtime",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RunStartedPayload"
+        },
+        "project_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "run.started",
+          "default": "run.started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "project_id",
+        "sequence",
+        "timestamp",
+        "payload"
+      ],
+      "title": "RunStarted",
+      "type": "object"
+    },
+    "RunStartedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "command": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Command",
+          "type": "array"
+        },
+        "environment": {
+          "$ref": "#/$defs/EnvironmentInfo"
+        },
+        "working_dir": {
+          "minLength": 1,
+          "title": "Working Dir",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "command",
+        "working_dir",
+        "environment"
+      ],
+      "title": "RunStartedPayload",
+      "type": "object"
+    },
+    "RunStopped": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "const": "runtime",
+          "default": "runtime",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/RunStoppedPayload"
+        },
+        "project_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "run.stopped",
+          "default": "run.stopped",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "project_id",
+        "sequence",
+        "timestamp",
+        "payload"
+      ],
+      "title": "RunStopped",
+      "type": "object"
+    },
+    "RunStoppedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        },
+        "reason": {
+          "$ref": "#/$defs/StopReason"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "RunStoppedPayload",
+      "type": "object"
+    },
+    "StopReason": {
+      "enum": [
+        "completed",
+        "cancelled",
+        "timeout",
+        "resource_limit",
+        "failed"
+      ],
+      "title": "StopReason",
+      "type": "string"
+    },
+    "TensorSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "dtype": {
+          "minLength": 1,
+          "title": "Dtype",
+          "type": "string"
+        },
+        "inf_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inf Count",
+          "type": "integer"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "nan_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Nan Count",
+          "type": "integer"
+        },
+        "numel": {
+          "minimum": 0,
+          "title": "Numel",
+          "type": "integer"
+        },
+        "shape": {
+          "items": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "maxLength": 64,
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Shape",
+          "type": "array"
+        },
+        "std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Std"
+        }
+      },
+      "required": [
+        "shape",
+        "dtype",
+        "numel"
+      ],
+      "title": "TensorSummary",
+      "type": "object"
+    },
+    "TraceCompleted": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "const": "traced",
+          "default": "traced",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TraceCompletedPayload"
+        },
+        "project_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "trace.completed",
+          "default": "trace.completed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "project_id",
+        "sequence",
+        "timestamp",
+        "payload"
+      ],
+      "title": "TraceCompleted",
+      "type": "object"
+    },
+    "TraceCompletedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "graph_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Graph Id",
+          "type": "string"
+        },
+        "is_complete": {
+          "title": "Is Complete",
+          "type": "boolean"
+        },
+        "limitation_count": {
+          "minimum": 0,
+          "title": "Limitation Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "graph_id",
+        "is_complete",
+        "limitation_count"
+      ],
+      "title": "TraceCompletedPayload",
+      "type": "object"
+    },
+    "TraceFailed": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "const": "traced",
+          "default": "traced",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TraceFailedPayload"
+        },
+        "project_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "trace.failed",
+          "default": "trace.failed",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "project_id",
+        "sequence",
+        "timestamp",
+        "payload"
+      ],
+      "title": "TraceFailed",
+      "type": "object"
+    },
+    "TraceFailedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "error_code": {
+          "minLength": 1,
+          "title": "Error Code",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "partial_graph_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Partial Graph Id"
+        }
+      },
+      "required": [
+        "error_code",
+        "message"
+      ],
+      "title": "TraceFailedPayload",
+      "type": "object"
+    },
+    "TrainingMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "evidence": {
+          "const": "runtime",
+          "default": "runtime",
+          "title": "Evidence",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/TrainingMetricsPayload"
+        },
+        "project_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Project Id",
+          "type": "string"
+        },
+        "run_id": {
+          "format": "uuid",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sequence": {
+          "minimum": 0,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "type": {
+          "const": "training.metrics",
+          "default": "training.metrics",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "run_id",
+        "project_id",
+        "sequence",
+        "timestamp",
+        "payload"
+      ],
+      "title": "TrainingMetrics",
+      "type": "object"
+    },
+    "TrainingMetricsPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "epoch": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Epoch"
+        },
+        "metrics": {
+          "minProperties": 1,
+          "patternProperties": {
+            "^[A-Za-z0-9_.:/-]{1,128}$": {
+              "type": "number"
+            }
+          },
+          "title": "Metrics",
+          "type": "object"
+        },
+        "sampled": {
+          "default": false,
+          "title": "Sampled",
+          "type": "boolean"
+        },
+        "step": {
+          "minimum": 0,
+          "title": "Step",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "step",
+        "metrics"
+      ],
+      "title": "TrainingMetricsPayload",
+      "type": "object"
+    }
+  },
+  "$id": "events-0.1.0.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "discriminator": {
+    "mapping": {
+      "node.activation": "#/$defs/NodeActivation",
+      "run.started": "#/$defs/RunStarted",
+      "run.stopped": "#/$defs/RunStopped",
+      "trace.completed": "#/$defs/TraceCompleted",
+      "trace.failed": "#/$defs/TraceFailed",
+      "training.metrics": "#/$defs/TrainingMetrics"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RunStarted"
+    },
+    {
+      "$ref": "#/$defs/RunStopped"
+    },
+    {
+      "$ref": "#/$defs/TrainingMetrics"
+    },
+    {
+      "$ref": "#/$defs/NodeActivation"
+    },
+    {
+      "$ref": "#/$defs/TraceCompleted"
+    },
+    {
+      "$ref": "#/$defs/TraceFailed"
+    }
+  ],
+  "title": "Neural Observatory runtime event 0.1.0"
+}

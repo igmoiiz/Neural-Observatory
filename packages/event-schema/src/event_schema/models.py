@@ -1,0 +1,192 @@
+"""Runtime event envelopes (event schema :data:`EVENT_SCHEMA_VERSION`).
+
+Every event carries a schema version, event ID, run ID, project ID, per-run
+sequence number and timezone-aware timestamp. ``type`` selects the payload.
+Raw tensor values are deliberately not representable in this version: tensor
+data is reported as summaries only (Security.md §10).
+"""
+
+import math
+from enum import StrEnum
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    Strict,
+    StringConstraints,
+    TypeAdapter,
+    field_validator,
+)
+
+from no_ir import EvidenceKind, Shape, is_readable, parse_version
+
+EVENT_SCHEMA_VERSION = "0.1.0"
+
+Identifier = Annotated[str, StringConstraints(min_length=1, max_length=256)]
+NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
+Count = Annotated[int, Strict(), Field(ge=0)]
+MetricName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:/-]{1,128}$")]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def _finite(value: float | None) -> float | None:
+    if value is not None and not math.isfinite(value):
+        raise ValueError("value must be finite; report NaN/Inf through counts instead")
+    return value
+
+
+# --------------------------------------------------------------------- payloads
+
+
+class EnvironmentInfo(_Model):
+    interpreter: NonEmptyStr
+    python_version: NonEmptyStr
+    frameworks: dict[str, str] = Field(default_factory=dict)
+    """Detected framework name -> version, e.g. ``{"torch": "2.5.1"}``."""
+
+
+class RunStartedPayload(_Model):
+    approval_id: Identifier
+    command: Annotated[list[str], Field(min_length=1)]
+    working_dir: NonEmptyStr
+    environment: EnvironmentInfo
+
+
+class StopReason(StrEnum):
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    TIMEOUT = "timeout"
+    RESOURCE_LIMIT = "resource_limit"
+    FAILED = "failed"
+
+
+class RunStoppedPayload(_Model):
+    reason: StopReason
+    exit_code: Annotated[int, Strict()] | None = None
+    message: str | None = None
+
+
+class TrainingMetricsPayload(_Model):
+    step: Count
+    epoch: Count | None = None
+    metrics: Annotated[dict[MetricName, float], Field(min_length=1)]
+    sampled: bool = False
+    """True when the producer dropped intermediate steps (must be disclosed)."""
+
+    @field_validator("metrics")
+    @classmethod
+    def _all_finite(cls, value: dict[str, float]) -> dict[str, float]:
+        for name, number in value.items():
+            if not math.isfinite(number):
+                raise ValueError(f"metric {name!r} is not finite")
+        return value
+
+
+class TensorSummary(_Model):
+    shape: Shape
+    dtype: NonEmptyStr
+    numel: Count
+    min: float | None = None
+    max: float | None = None
+    mean: float | None = None
+    std: float | None = None
+    nan_count: Count = 0
+    inf_count: Count = 0
+
+    _check_min = field_validator("min")(_finite)
+    _check_max = field_validator("max")(_finite)
+    _check_mean = field_validator("mean")(_finite)
+    _check_std = field_validator("std")(_finite)
+
+
+class NodeActivationPayload(_Model):
+    graph_id: Identifier
+    node_id: Identifier
+    output_index: Count = 0
+    step: Count | None = None
+    summary: TensorSummary
+
+
+class TraceCompletedPayload(_Model):
+    graph_id: Identifier
+    is_complete: bool
+    limitation_count: Count
+
+
+class TraceFailedPayload(_Model):
+    error_code: NonEmptyStr
+    message: NonEmptyStr
+    partial_graph_id: Identifier | None = None
+
+
+# ---------------------------------------------------------------------- events
+
+
+class _EventBase(_Model):
+    schema_version: str = EVENT_SCHEMA_VERSION
+    event_id: UUID
+    run_id: UUID
+    project_id: Identifier
+    sequence: Count
+    timestamp: AwareDatetime
+
+    @field_validator("schema_version")
+    @classmethod
+    def _readable(cls, value: str) -> str:
+        parse_version(value)
+        if not is_readable(value, EVENT_SCHEMA_VERSION):
+            raise ValueError(
+                f"event schema_version {value} cannot be read by {EVENT_SCHEMA_VERSION}"
+            )
+        return value
+
+
+class RunStarted(_EventBase):
+    type: Literal["run.started"] = "run.started"
+    evidence: Literal[EvidenceKind.RUNTIME] = EvidenceKind.RUNTIME
+    payload: RunStartedPayload
+
+
+class RunStopped(_EventBase):
+    type: Literal["run.stopped"] = "run.stopped"
+    evidence: Literal[EvidenceKind.RUNTIME] = EvidenceKind.RUNTIME
+    payload: RunStoppedPayload
+
+
+class TrainingMetrics(_EventBase):
+    type: Literal["training.metrics"] = "training.metrics"
+    evidence: Literal[EvidenceKind.RUNTIME] = EvidenceKind.RUNTIME
+    payload: TrainingMetricsPayload
+
+
+class NodeActivation(_EventBase):
+    type: Literal["node.activation"] = "node.activation"
+    evidence: Literal[EvidenceKind.RUNTIME] = EvidenceKind.RUNTIME
+    payload: NodeActivationPayload
+
+
+class TraceCompleted(_EventBase):
+    type: Literal["trace.completed"] = "trace.completed"
+    evidence: Literal[EvidenceKind.TRACED] = EvidenceKind.TRACED
+    payload: TraceCompletedPayload
+
+
+class TraceFailed(_EventBase):
+    type: Literal["trace.failed"] = "trace.failed"
+    evidence: Literal[EvidenceKind.TRACED] = EvidenceKind.TRACED
+    payload: TraceFailedPayload
+
+
+Event = Annotated[
+    RunStarted | RunStopped | TrainingMetrics | NodeActivation | TraceCompleted | TraceFailed,
+    Field(discriminator="type"),
+]
+
+EVENT_ADAPTER: TypeAdapter[Event] = TypeAdapter(Event)

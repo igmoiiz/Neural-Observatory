@@ -589,6 +589,9 @@ complete, but it goes beyond an MVP.
 
 - **Local path:** `D:\WorkSpace\LLMs\AtlasLLM`. The upstream repository is
   `github.com/igmoiiz/AtlasLLM`.
+- **Validation pin:** commit `d579d5374690c63cbc818ada60afdb8f66ab949f`
+  (2026-11-08, the `main` HEAD at pin time). Golden graphs are captured
+  against this commit. Move the pin only through an ADR README update.
 - **Package:** `atlas-llm` 0.1.0, Python ≥ 3.11, `torch>=2.0`.
 - **Areas:** `model/`, `inference/` (including a KV cache), `training/`,
   `tokenizer/`, `data_pipeline/`, `evaluation/`, `harness/`, `safety/`,
