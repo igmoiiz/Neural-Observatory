@@ -50,7 +50,11 @@ reused or written to. Install the browser once with
 
 The fixture graphs are **schema test data**: hand-built, with provenance
 `adapter: schema-test-data` and a `detail` saying so. They are not golden
-graphs and were not captured from any model. Regenerate them with
+graphs and were not captured from any model. The partial graph deliberately
+uses every evidence kind (`structural`, `static`, `traced`, `runtime`,
+`inferred`, `user_defined`) so the badges and inspector are exercised; its
+`static` source reference (`tiny_lm/model.py`) points at a file that does
+not exist. Regenerate them with
 `uv run python apps/web/e2e/fixture_api.py write`; CI fails if they drift
 from the builder (`... check`).
 
@@ -88,4 +92,7 @@ from the builder (`... check`).
 - No search, filtering, minimap-driven navigation shortcuts, source
   navigation (Phase 8) or SVG/PNG export yet.
 - The layout targets desktop widths; narrow screens are not designed for.
+- `packages/frontend-types/scripts/generate.mjs` pins NO-IR schema version
+  `0.1.0`; a new schema file version must be wired in by hand (the drift
+  check does not notice a new file).
 - `elkjs` is EPL-2.0 licensed (used unmodified as a dependency).

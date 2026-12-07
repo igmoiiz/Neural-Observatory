@@ -97,10 +97,12 @@ export function GraphCanvas({ graph, selection, onSelect }: { graph: Graph; sele
   }, [graph, setNodes, setEdges]);
 
   // Reflect selection made elsewhere (node list, inspector links) on the canvas.
+  // Depends on `layout` too, so a selection made before layout finished (or
+  // before a refetch rebuilt the nodes) is applied to the new nodes.
   useEffect(() => {
     setNodes((ns) => ns.map((n) => ({ ...n, selected: selection?.kind === "node" && selection.id === n.id })));
     setEdges((es) => es.map((e) => ({ ...e, selected: selection?.kind === "edge" && selection.id === e.id })));
-  }, [selection, setNodes, setEdges]);
+  }, [selection, layout, setNodes, setEdges]);
 
   // Selection lives in the parent (shared with the node list and inspector).
   // React Flow's own "select" changes are turned into onSelect calls and not

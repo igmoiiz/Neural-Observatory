@@ -48,7 +48,10 @@ PLACEHOLDER_PROJECT = "schema-test-project"
 DEFAULT_E2E_PORT = 8799
 
 CAPTURED_AT = datetime(2026, 12, 7, tzinfo=UTC)
-NOTE = "Schema test data for UI tests; hand-built, not captured from a model."
+NOTE = (
+    "Schema test data for UI tests; hand-built, not captured from a model. "
+    "Evidence kinds are varied on purpose to exercise the UI."
+)
 
 
 def prov(

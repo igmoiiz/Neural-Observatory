@@ -9,7 +9,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -37,7 +37,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -66,7 +66,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -87,7 +87,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -108,7 +108,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -129,7 +129,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -158,7 +158,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -179,7 +179,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -200,7 +200,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -221,7 +221,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -242,7 +242,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -303,7 +303,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -339,7 +339,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -399,7 +399,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "structural",
           "method": "hand_built_fixture",
           "source": null
@@ -408,7 +408,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "static",
           "method": "hand_built_fixture",
           "source": {
@@ -440,7 +440,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -499,7 +499,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -549,7 +549,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "traced",
           "method": "hand_built_fixture",
           "source": null
@@ -605,7 +605,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -672,7 +672,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -699,7 +699,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "runtime",
           "method": "hand_built_fixture",
           "source": null
@@ -736,7 +736,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -763,7 +763,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "inferred",
           "method": "hand_built_fixture",
           "source": null
@@ -806,7 +806,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
@@ -833,7 +833,7 @@
           "adapter": "schema-test-data",
           "adapter_version": "0.1.0",
           "captured_at": "2026-12-07T00:00:00Z",
-          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
           "kind": "user_defined",
           "method": "hand_built_fixture",
           "source": null
