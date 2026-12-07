@@ -7,6 +7,9 @@ license = "LicenseRef-Proprietary"
 dependencies = [
     "no-ir",
     "event-schema",
+    "adapter-sdk",
+    "adapter-pytorch",
+    "observatory-scanner",
     "fastapi>=0.115,<1",
     "sqlalchemy>=2.0.36,<3",
     "alembic>=1.14,<2",
@@ -19,6 +22,9 @@ neural-observatory-api = "observatory_api.app:main"
 [tool.uv.sources]
 no-ir = { workspace = true }
 event-schema = { workspace = true }
+adapter-sdk = { workspace = true }
+adapter-pytorch = { workspace = true }
+observatory-scanner = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.25"]

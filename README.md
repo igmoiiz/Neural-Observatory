@@ -4,15 +4,16 @@ A local-first platform that connects to AI/ML repositories, discovers
 models and pipelines, reconstructs evidence-backed architectures, and
 visualizes model structure and observed execution.
 
-**Status:** Phase 1 complete. Done so far:
+**Status:** W1 complete. Done so far:
 
 - the NO-IR schema (`packages/no-ir`);
 - runtime events (`packages/event-schema`);
 - an API skeleton (`services/api`);
+- a safe repository scanner and PyTorch static discovery;
 - a read-only web graph viewer (`apps/web`, Phase 7a) with TypeScript types
   generated from NO-IR (`packages/frontend-types`).
 
-There is no scanner in the web UI yet.
+The web UI does not yet start scans; it shows stored graphs.
 
 ## Development
 

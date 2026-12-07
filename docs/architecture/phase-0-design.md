@@ -38,9 +38,10 @@ phase that needs it starts.
 | `packages/no-ir/tests/` | 0 | unit tests for the package |
 | `packages/event-schema/` | 1 (done) | runtime/WebSocket event envelopes, sequencing, bounded parsing |
 | `services/api/` | 1 (skeleton done) | FastAPI app, persistence; jobs come with the scanner |
-| `services/analysis-worker/` | 3 | scanner and static discovery |
+| `packages/adapter-sdk/` | 3 (done) | adapter contract: capabilities, bounded `ProjectSnapshot`, discovery models |
+| `services/analysis-worker/` | 3 (done) | scanner, dependency/import census, discovery report |
 | `services/runtime-agent/` | 5 | approved execution, inspection and tracing |
-| `integrations/pytorch/` | 4–6 | PyTorch adapter |
+| `integrations/pytorch/` | 4 (static, done); 6 | PyTorch adapter |
 | `apps/web/` | 7 | Next.js UI |
 | `tests/` | 3+ | cross-package integration, e2e, fixtures and benchmarks |
 
@@ -114,7 +115,12 @@ Rules enforced by validation:
   `inferred` and `user_defined`. A fact backed by several kinds keeps one
   record per kind.
 
-## 5. Adapter contract (design)
+## 5. Adapter contract
+
+**Implemented (static part)** in `packages/adapter-sdk`: `AdapterCapabilities`, `ProjectSnapshot`
+(the only way adapters read files: inventoried, readable, inside the root, budgeted, never
+executed), `FrameworkDetection` and `Discovery`. `inspect`/`trace` arrive with the runtime
+agent in phase 5–6.
 
 ```python
 class AdapterCapabilities(BaseModel):
