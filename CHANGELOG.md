@@ -4,6 +4,10 @@
 
 ### Added
 
+- Phase 7a (UI track):
+  - `packages/frontend-types`: TypeScript types generated from the NO-IR JSON Schema by pinned `json-schema-to-typescript` 16.0.0, with a CI drift check (ADR 0004 records the choice).
+  - `apps/web`: Next.js 16 + TypeScript (strict) + Tailwind 4 read-only viewer. Projects and graph lists, React Flow canvas with ELK layout and per-category node components, evidence badge on every node, incomplete-capture banner, inspector with shapes, parameters, attributes, every provenance record and limitations, a keyboard-accessible node list, and loading, empty, error and partial states. `/api/v1` is proxied to the loopback API by a Next.js rewrite (no CORS).
+  - Vitest component tests and a Playwright smoke test against the real API, fed by `apps/web/e2e/fixture_api.py` (schema test data stored through `save_graph`, not golden graphs). CI `web` job.
 - Phase 1:
   - `packages/event-schema` 0.1.0: typed runtime events, sequence tracking, bounded parsing, committed JSON Schema.
   - `services/api` 0.1.0: FastAPI skeleton (loopback only, Host allowlist, error format, request IDs, cursor pagination), projects endpoints, read-only NO-IR graph endpoints, SQLite storage with Alembic migration `0001`.

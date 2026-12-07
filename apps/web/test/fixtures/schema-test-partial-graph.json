@@ -1,0 +1,848 @@
+{
+  "edges": [
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-0b5e83a1d9de5dc077315046",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-67ad4f4645eac37d623c18e3",
+      "source_slot": null,
+      "target": "n-27fa0dad7feeb8302513eb4d",
+      "target_slot": null,
+      "tensor": {
+        "dtype": "int64",
+        "name": null,
+        "shape": [
+          "batch",
+          "seq"
+        ]
+      }
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-4930057ad672e186ad498b7c",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-27fa0dad7feeb8302513eb4d",
+      "source_slot": null,
+      "target": "n-c85b4ceaee421accb638f4ee",
+      "target_slot": null,
+      "tensor": {
+        "dtype": "float32",
+        "name": null,
+        "shape": [
+          "batch",
+          "seq",
+          16
+        ]
+      }
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-4d0b0680ed5b5ceae69391dc",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-c85b4ceaee421accb638f4ee",
+      "source_slot": null,
+      "target": "n-e8601b32068ae56476ded526",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "control",
+      "id": "e-744ce124232c132ec08d3f7a",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-360efb1c227769639f36787f",
+      "source_slot": null,
+      "target": "n-e8601b32068ae56476ded526",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-1179b87cc9b2903f74ca8beb",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-e8601b32068ae56476ded526",
+      "source_slot": null,
+      "target": "n-9429a3693f713ab3515d9403",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "residual",
+      "id": "e-70aeaf42988becec0251e4a5",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-27fa0dad7feeb8302513eb4d",
+      "source_slot": null,
+      "target": "n-9429a3693f713ab3515d9403",
+      "target_slot": null,
+      "tensor": {
+        "dtype": "float32",
+        "name": null,
+        "shape": [
+          "batch",
+          "seq",
+          16
+        ]
+      }
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-4b26966fa902563498f45a89",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-9429a3693f713ab3515d9403",
+      "source_slot": null,
+      "target": "n-4da7599e82dad2dc7a86601f",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-d240add7075aa39309dbbd38",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-4da7599e82dad2dc7a86601f",
+      "source_slot": null,
+      "target": "n-71f331501cf30f4422d17cba",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-637c66334b075c083a84ed75",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-71f331501cf30f4422d17cba",
+      "source_slot": null,
+      "target": "n-f08c5019272f3a8260699b82",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-90ec3d165cbdc5ce85d27721",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-f08c5019272f3a8260699b82",
+      "source_slot": null,
+      "target": "n-812e8dc9e4d00250198ef5d3",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-6103728faa00e3eea78423f6",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-812e8dc9e4d00250198ef5d3",
+      "source_slot": null,
+      "target": "n-4d68968df692625079a20f2c",
+      "target_slot": null,
+      "tensor": null
+    }
+  ],
+  "framework": "pytorch",
+  "framework_version": null,
+  "id": "schema-test-partial",
+  "is_complete": false,
+  "level": "model",
+  "limitations": [
+    {
+      "code": "dynamic_control_flow",
+      "message": "Schema test: a data-dependent branch in forward() was not captured.",
+      "target_id": null,
+      "target_kind": "graph"
+    },
+    {
+      "code": "missing_shape",
+      "message": "Schema test: input shape and vocab size unknown.",
+      "target_id": "n-812e8dc9e4d00250198ef5d3",
+      "target_kind": "node"
+    },
+    {
+      "code": "missing_source_mapping",
+      "message": "Schema test: residual edge has no source line.",
+      "target_id": "e-70aeaf42988becec0251e4a5",
+      "target_kind": "edge"
+    }
+  ],
+  "metadata": {
+    "fixture": "schema test data, not a golden graph"
+  },
+  "model_id": "schema-test-tiny-lm",
+  "nodes": [
+    {
+      "attributes": {},
+      "category": "Container",
+      "confidence": null,
+      "id": "n-8407fcfc2b070e0997a3971b",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "module",
+      "name": "TinyLM",
+      "operation": "module",
+      "outputs": [],
+      "parameters": [],
+      "parent_id": null,
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Input",
+      "confidence": null,
+      "id": "n-67ad4f4645eac37d623c18e3",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "synthetic",
+      "name": "input_ids",
+      "operation": "input",
+      "outputs": [
+        {
+          "dtype": "int64",
+          "name": "input_ids",
+          "shape": [
+            "batch",
+            "seq"
+          ]
+        }
+      ],
+      "parameters": [],
+      "parent_id": "n-8407fcfc2b070e0997a3971b",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": null,
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {
+        "embedding_dim": 16,
+        "num_embeddings": 100
+      },
+      "category": "Embedding",
+      "confidence": null,
+      "id": "n-27fa0dad7feeb8302513eb4d",
+      "id_stable": true,
+      "inputs": [
+        {
+          "dtype": "int64",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq"
+          ]
+        }
+      ],
+      "kind": "module",
+      "name": "embed",
+      "operation": "embedding",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "count": 1600,
+          "dtype": "float32",
+          "name": "weight",
+          "shape": [
+            100,
+            16
+          ],
+          "trainable": true
+        }
+      ],
+      "parent_id": "n-8407fcfc2b070e0997a3971b",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "structural",
+          "method": "hand_built_fixture",
+          "source": null
+        },
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "static",
+          "method": "hand_built_fixture",
+          "source": {
+            "column": null,
+            "line_end": 40,
+            "line_start": 12,
+            "path": "tiny_lm/model.py"
+          }
+        }
+      ],
+      "qualified_path": "embed",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "TransformerBlock",
+      "confidence": null,
+      "id": "n-f98daf17d84edbe56e2710b7",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "module",
+      "name": "blocks.0",
+      "operation": "module",
+      "outputs": [],
+      "parameters": [],
+      "parent_id": "n-8407fcfc2b070e0997a3971b",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {
+        "eps": 1e-05
+      },
+      "category": "Normalization",
+      "confidence": null,
+      "id": "n-c85b4ceaee421accb638f4ee",
+      "id_stable": true,
+      "inputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "kind": "module",
+      "name": "norm",
+      "operation": "layer_norm",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "count": 16,
+          "dtype": "float32",
+          "name": "weight",
+          "shape": [
+            16
+          ],
+          "trainable": null
+        }
+      ],
+      "parent_id": "n-f98daf17d84edbe56e2710b7",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0.norm",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {
+        "causal": true,
+        "num_heads": 2
+      },
+      "category": "Attention",
+      "confidence": null,
+      "id": "n-e8601b32068ae56476ded526",
+      "id_stable": true,
+      "inputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "kind": "module",
+      "name": "attn",
+      "operation": "multi_head_attention",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "parameters": [],
+      "parent_id": "n-f98daf17d84edbe56e2710b7",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "traced",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0.attn",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Residual",
+      "confidence": null,
+      "id": "n-9429a3693f713ab3515d9403",
+      "id_stable": true,
+      "inputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        },
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "kind": "op",
+      "name": "add",
+      "operation": "add",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "parameters": [],
+      "parent_id": "n-f98daf17d84edbe56e2710b7",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0.add",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Linear",
+      "confidence": null,
+      "id": "n-4da7599e82dad2dc7a86601f",
+      "id_stable": true,
+      "inputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "kind": "module",
+      "name": "fc1",
+      "operation": "linear",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            64
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "count": 1024,
+          "dtype": "float32",
+          "name": "weight",
+          "shape": [
+            64,
+            16
+          ],
+          "trainable": null
+        },
+        {
+          "count": 64,
+          "dtype": "float32",
+          "name": "bias",
+          "shape": [
+            64
+          ],
+          "trainable": null
+        }
+      ],
+      "parent_id": "n-f98daf17d84edbe56e2710b7",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0.mlp.fc1",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Activation",
+      "confidence": null,
+      "id": "n-71f331501cf30f4422d17cba",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "module",
+      "name": "act",
+      "operation": "gelu",
+      "outputs": [],
+      "parameters": [],
+      "parent_id": "n-f98daf17d84edbe56e2710b7",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "runtime",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0.mlp.act",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Linear",
+      "confidence": null,
+      "id": "n-f08c5019272f3a8260699b82",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "module",
+      "name": "fc2",
+      "operation": "linear",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            16
+          ]
+        }
+      ],
+      "parameters": [],
+      "parent_id": "n-f98daf17d84edbe56e2710b7",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "blocks.0.mlp.fc2",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "custom:RotaryEmbedding",
+      "confidence": 0.6,
+      "id": "n-360efb1c227769639f36787f",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "module",
+      "name": "rope",
+      "operation": "rotary_embedding",
+      "outputs": [],
+      "parameters": [],
+      "parent_id": "n-8407fcfc2b070e0997a3971b",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "inferred",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "rope",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Linear",
+      "confidence": null,
+      "id": "n-812e8dc9e4d00250198ef5d3",
+      "id_stable": true,
+      "inputs": [
+        {
+          "dtype": null,
+          "name": null,
+          "shape": null
+        }
+      ],
+      "kind": "module",
+      "name": "lm_head",
+      "operation": "linear",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            "seq",
+            null
+          ]
+        }
+      ],
+      "parameters": [],
+      "parent_id": "n-8407fcfc2b070e0997a3971b",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "lm_head",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Output",
+      "confidence": null,
+      "id": "n-4d68968df692625079a20f2c",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "synthetic",
+      "name": "logits",
+      "operation": "output",
+      "outputs": [],
+      "parameters": [],
+      "parent_id": "n-8407fcfc2b070e0997a3971b",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": null,
+      "subgraph_ref": null
+    }
+  ],
+  "project_id": "schema-test-project",
+  "schema_version": "0.1.0"
+}

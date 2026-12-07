@@ -14,6 +14,8 @@ package = false
 
 [tool.uv.workspace]
 members = ["packages/*", "services/*"]
+# packages/frontend-types is an npm package (ADR 0004), not a Python project.
+exclude = ["packages/frontend-types"]
 
 [tool.uv.sources]
 no-ir = { workspace = true }

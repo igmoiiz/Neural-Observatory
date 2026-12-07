@@ -11,9 +11,14 @@ htmlcov/
 build/
 dist/
 
-# Node
+# Node / web
 node_modules/
 .next/
+.next-e2e/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
 
 # Local data and secrets
 .env

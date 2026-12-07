@@ -1,0 +1,22 @@
+{
+  "name": "neural-observatory-web-workspace",
+  "private": true,
+  "description": "npm workspace for the web UI and generated frontend types (not published).",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/frontend-types",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "types:generate": "npm run generate -w @neural-observatory/frontend-types",
+    "types:check": "npm run check -w @neural-observatory/frontend-types",
+    "web:dev": "npm run dev -w @neural-observatory/web",
+    "web:build": "npm run build -w @neural-observatory/web",
+    "web:lint": "npm run lint -w @neural-observatory/web",
+    "web:test": "npm run test -w @neural-observatory/web",
+    "web:e2e": "npm run e2e -w @neural-observatory/web"
+  }
+}

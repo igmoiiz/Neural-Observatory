@@ -8,9 +8,11 @@ visualizes model structure and observed execution.
 
 - the NO-IR schema (`packages/no-ir`);
 - runtime events (`packages/event-schema`);
-- an API skeleton (`services/api`).
+- an API skeleton (`services/api`);
+- a read-only web graph viewer (`apps/web`, Phase 7a) with TypeScript types
+  generated from NO-IR (`packages/frontend-types`).
 
-There is no UI or scanner yet.
+There is no scanner in the web UI yet.
 
 ## Development
 
@@ -22,6 +24,15 @@ uv sync
 uv run pytest
 uv run ruff check .
 uv run neural-observatory-api   # http://127.0.0.1:8765/api/v1/health
+```
+
+Web UI (Node.js 22+; see [apps/web/README.md](apps/web/README.md)):
+
+```
+npm ci
+npm run web:dev                 # http://127.0.0.1:3000, proxies /api/v1 to :8765
+npm run web:test
+npm run web:e2e                 # real API with schema-test graphs + Playwright
 ```
 
 ## Documents
