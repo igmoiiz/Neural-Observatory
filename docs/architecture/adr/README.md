@@ -5,11 +5,11 @@ consequences and when to revisit it (see Rules.md §10).
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-isolated-execution-before-structural-inspection.md) | Approved, isolated execution before structural inspection | Proposed |
-| [0002](0002-sqlite-default-storage.md) | SQLite by default, PostgreSQL optional | Proposed |
-| [0003](0003-no-ir-provenance-hierarchy-shapes-ids.md) | NO-IR provenance, hierarchy, symbolic shapes and stable IDs | Proposed |
-| [0004](0004-shared-types-from-pydantic.md) | Frontend types are generated from the Pydantic schemas | Proposed |
-| [0005](0005-runtime-agent-in-target-environment.md) | The runtime agent runs inside the target project's environment | Proposed |
+| [0001](0001-isolated-execution-before-structural-inspection.md) | Approved, isolated execution before structural inspection | Accepted |
+| [0002](0002-sqlite-default-storage.md) | SQLite by default, PostgreSQL optional | Accepted |
+| [0003](0003-no-ir-provenance-hierarchy-shapes-ids.md) | NO-IR provenance, hierarchy, symbolic shapes and stable IDs | Accepted |
+| [0004](0004-shared-types-from-pydantic.md) | Frontend types are generated from the Pydantic schemas | Accepted |
+| [0005](0005-runtime-agent-in-target-environment.md) | The runtime agent runs inside the target project's environment | Accepted |
 
 ## Resolved by the owner
 
