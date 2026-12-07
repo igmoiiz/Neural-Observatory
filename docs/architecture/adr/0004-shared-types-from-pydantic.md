@@ -1,6 +1,6 @@
 # ADR 0004 — Frontend types are generated from the Pydantic schemas
 
-- **Status:** Proposed (resolution drafted during the documentation cleanup; the project owner may reverse it)
+- **Status:** Accepted 2026-12-07 (owner approved merge of PR #1)
 - **Date:** 2026-12-07
 
 ## Context

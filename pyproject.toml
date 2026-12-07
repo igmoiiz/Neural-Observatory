@@ -1,0 +1,33 @@
+[project]
+name = "neural-observatory"
+version = "0.0.0"
+description = "Neural Observatory workspace root (not published)."
+requires-python = ">=3.12,<3.13"
+license = "LicenseRef-Proprietary"
+dependencies = ["no-ir"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+no-ir = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["no_ir"]
+
+[tool.pytest.ini_options]
+testpaths = ["packages"]
+addopts = "-q --strict-markers"

@@ -1,0 +1,14 @@
+[project]
+name = "no-ir"
+version = "0.1.0"
+description = "Neural Observatory Intermediate Representation: versioned graph schema and validation."
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+dependencies = ["pydantic>=2.9,<3"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/no_ir"]

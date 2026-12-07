@@ -1,6 +1,6 @@
 # ADR 0003 — NO-IR provenance, hierarchy, symbolic shapes and stable IDs
 
-- **Status:** Proposed (resolution drafted during the documentation cleanup; the project owner may reverse it). The exact Pydantic schema is Phase 0 work.
+- **Status:** Accepted 2026-12-07 (owner approved merge of PR #1). Implemented in `packages/no-ir` (schema 0.1.0).
 - **Date:** 2026-12-07
 
 ## Context

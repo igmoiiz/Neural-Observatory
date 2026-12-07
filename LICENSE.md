@@ -6,6 +6,10 @@
 
 Copyright (c) 2026 Moiz Baloch. All rights reserved.
 
+- **Author:** Moiz Baloch
+- **Email:** khanmoaiz682@gmail.com
+- **Phone:** +923067892235
+
 ## Ownership
 
 This software, including all source code, schemas (including the Neural
@@ -44,7 +48,7 @@ credit in all copies, substantial portions and derivative works, including
 source file headers, documentation and public-facing materials:
 
 ```
-Neural Observatory — Built by Moiz Baloch
+Neural Observatory — Built by Moiz Baloch (khanmoaiz682@gmail.com)
 Original repository: https://github.com/igmoiiz/Neural-Observatory
 ```
 
@@ -53,10 +57,13 @@ Removing or obscuring this credit is a license violation.
 ## Permissions
 
 Use of the Software without prior written permission from the copyright
-holder is strictly prohibited. To request permission, contact the
-copyright holder through the GitHub account that owns the original
-repository. Permission may be granted, denied or conditioned at the
-copyright holder's sole discretion.
+holder is strictly prohibited. To request permission, contact:
+
+- **Email:** khanmoaiz682@gmail.com
+- **Phone:** +923067892235
+
+Permission may be granted, denied or conditioned at the copyright holder's
+sole discretion.
 
 ## Third-party components
 

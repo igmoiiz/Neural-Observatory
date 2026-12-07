@@ -116,85 +116,96 @@ Local Project / Git Repository / Model Artifact
 NO-IR is the central cross-framework contract. The frontend must not
 consume framework-specific graph objects.
 
-Conceptual starting model (see
-[ADR 0003](docs/architecture/adr/0003-no-ir-provenance-hierarchy-shapes-ids.md)):
+The implemented schema (version 0.1.0) lives in
+[`packages/no-ir`](packages/no-ir/src/no_ir/models.py), with its JSON Schema
+committed under `packages/no-ir/schema/`. Design rationale is in
+[ADR 0003](docs/architecture/adr/0003-no-ir-provenance-hierarchy-shapes-ids.md)
+and [phase-0-design.md §3](docs/architecture/phase-0-design.md). Summary:
 
 ```python
-Dim = int | str | None          # concrete size, named symbol ("batch"), or unknown
+Dim = int | str | None  # strict int >= 0, symbol ("batch"), or unknown
 Shape = list[Dim]
 
 
+class SourceRef:  # relative POSIX path inside the project root
+    path: str
+    line_start: int | None
+    line_end: int | None
+    column: int | None
+
+
 class Provenance:
-    kind: str                   # static | structural | traced | runtime | inferred | user_defined
-    method: str                 # e.g. "ast", "module_traversal", "fx", "torch.export", "hook"
+    kind: EvidenceKind  # static | structural | traced | runtime | inferred | user_defined
+    method: str  # e.g. "ast", "module_traversal", "fx", "torch.export", "hook"
     adapter: str
     adapter_version: str
-    source_file: str | None
-    source_line: int | None
-    captured_at: str            # ISO-8601 timestamp
+    source: SourceRef | None  # required when kind == static
+    captured_at: datetime  # timezone-aware
+    detail: str | None
 
 
 class Limitation:
-    scope: str                  # graph | node | edge
+    code: LimitationCode  # dynamic_control_flow | unsupported_operation | ...
+    message: str
+    target_kind: str  # graph | node | edge
     target_id: str | None
-    reason: str                 # e.g. "dynamic control flow", "unsupported op"
+
+
+class TensorSpec:
+    name: str | None
+    shape: Shape | None  # None = unknown rank
+    dtype: str | None
 
 
 class ArchitectureGraph:
+    schema_version: str  # semver; see compatibility rule
     id: str
-    schema_version: str
     project_id: str
     model_id: str
     framework: str
     framework_version: str | None
-    graph_type: str             # application | pipeline | model | block | operation
-    nodes: list["ArchitectureNode"]
-    edges: list["ArchitectureEdge"]
+    level: GraphLevel  # application | pipeline | model | block | operation | tensor
+    nodes: list[ArchitectureNode]
+    edges: list[ArchitectureEdge]
     limitations: list[Limitation]
-    is_complete: bool           # False whenever any capture was partial
-    metadata: dict
+    is_complete: bool = False  # never assumed; False if any limitation exists
+    metadata: dict[str, JsonValue]
 
 
 class ArchitectureNode:
-    id: str                     # deterministic; see ADR 0003
+    id: str  # deterministic; see ADR 0003
     id_stable: bool
+    kind: NodeKind  # module | op | synthetic | component
     name: str
     qualified_path: str | None  # e.g. "encoder.layers.3.attn"
-    parent_id: str | None       # hierarchy
-    subgraph_ref: str | None    # lazily loaded child graph
+    parent_id: str | None  # hierarchy
+    subgraph_ref: str | None  # lazily loaded child graph
     operation: str
-    category: str
-    input_shapes: list[Shape]
-    output_shapes: list[Shape]
-    dtypes: list[str | None]
-    parameters: dict
-    attributes: dict
-    provenance: list[Provenance]   # at least one
-    confidence: float | None       # never a substitute for provenance
+    category: str  # known category or "custom:<name>"
+    inputs: list[TensorSpec]
+    outputs: list[TensorSpec]
+    parameters: list[ParameterSpec]  # name, shape, dtype, count, trainable
+    attributes: dict[str, JsonValue]
+    provenance: list[Provenance]  # at least one
+    confidence: float | None  # 0..1; never a substitute for provenance
 
 
 class ArchitectureEdge:
-    id: str                     # derived from endpoints and slots
+    id: str  # derived from endpoints and slots
     source: str
     target: str
     source_slot: int | None
     target_slot: int | None
-    tensor_name: str | None
-    tensor_shape: Shape | None
-    tensor_dtype: str | None
-    edge_type: str              # data | residual | control | parameter | ...
-    attributes: dict
-    provenance: list[Provenance]   # at least one
+    tensor: TensorSpec | None
+    edge_type: EdgeType  # data | residual | control | parameter
+    attributes: dict[str, JsonValue]
+    provenance: list[Provenance]  # at least one
 ```
-
-This is conceptual pseudocode. The production schemas are Phase 0 work and
-require Pydantic validation, explicit types, documented optionality and
-versioning.
 
 Initial node categories: Input, Output, Linear, Convolution, Activation,
 Normalization, Attention, Embedding, Pooling, Dropout, Residual,
-FeedForward, Router, Expert, Loss, Optimizer and CustomOperation. Custom
-categories must remain possible.
+FeedForward, Router, Expert, Loss, Optimizer, TransformerBlock, Container
+and CustomOperation. Custom categories are allowed with a `custom:` prefix.
 
 Evidence provenance kinds:
 
@@ -580,8 +591,8 @@ complete, but it goes beyond an MVP.
   `github.com/igmoiiz/AtlasLLM`.
 - **Package:** `atlas-llm` 0.1.0, Python ≥ 3.11, `torch>=2.0`.
 - **Areas:** `model/`, `inference/` (including a KV cache), `training/`,
-  `data_pipeline/`, `evaluation/`, `harness/`, `safety/`, `monitoring/`,
-  plus YAML configs and its own test suite.
+  `tokenizer/`, `data_pipeline/`, `evaluation/`, `harness/`, `safety/`,
+  `monitoring/` and `scripts/`, plus YAML configs and its own test suite.
 - **Model shape:** model code reads hyperparameters only from a frozen
   `ModelConfig` dataclass (`model/config.py`).
 - **Static notes:** these come from reading the files, not from
