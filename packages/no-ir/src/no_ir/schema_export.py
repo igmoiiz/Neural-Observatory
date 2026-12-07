@@ -28,7 +28,8 @@ def schema_path(version: str = SCHEMA_VERSION) -> Path:
 def write_json_schema() -> Path:
     path = schema_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(build_json_schema(), indent=2, sort_keys=True) + "\n", "utf-8")
+    text = json.dumps(build_json_schema(), indent=2, sort_keys=True) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 
