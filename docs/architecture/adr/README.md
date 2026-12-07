@@ -10,6 +10,8 @@ consequences and when to revisit it (see Rules.md §10).
 | [0003](0003-no-ir-provenance-hierarchy-shapes-ids.md) | NO-IR provenance, hierarchy, symbolic shapes and stable IDs | Accepted |
 | [0004](0004-shared-types-from-pydantic.md) | Frontend types are generated from the Pydantic schemas | Accepted |
 | [0005](0005-runtime-agent-in-target-environment.md) | The runtime agent runs inside the target project's environment | Accepted |
+| [0006](0006-uv-workspace.md) | Python workspace managed with uv | Accepted |
+| [0007](0007-v1-scope-for-january-deadline.md) | v1 scope fitted to the 2027-01-31 deadline | Accepted |
 
 ## Resolved by the owner
 

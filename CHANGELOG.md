@@ -8,7 +8,7 @@
   - `packages/event-schema` 0.1.0: typed runtime events, sequence tracking, bounded parsing, committed JSON Schema.
   - `services/api` 0.1.0: FastAPI skeleton (loopback only, Host allowlist, error format, request IDs, cursor pagination), projects endpoints, read-only NO-IR graph endpoints, SQLite storage with Alembic migration `0001`.
 - AtlasLLM validation pinned to commit `d579d537`.
-- Duration estimate in `docs/architecture/phase-0-design.md` §11.
+- Delivery plan: v1 by 2027-01-31 in 8 weekly sprints with two parallel tracks (`docs/architecture/delivery-plan.md`, ADR 0007).
 
 ### Fixed
 
