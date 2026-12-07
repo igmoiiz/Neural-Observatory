@@ -1,39 +1,48 @@
-# Neural Observatory --- Architecture Specification
+# Neural Observatory — Architecture Specification
 
 ## 1. Product definition
 
 Neural Observatory is a local-first platform for reconstructing,
-inspecting, visualizing and profiling AI/ML systems. A developer
-connects a repository, model artifact or pipeline. The platform
-discovers relevant components, creates an evidence-backed
-representation, and presents interactive architecture and execution
-views.
+inspecting, visualizing and profiling AI/ML systems. A developer connects
+a repository, model artifact or pipeline. The platform discovers the
+relevant components, builds an evidence-backed representation, and
+presents interactive architecture and execution views.
 
-It should answer: what the project contains; which frameworks it uses;
-where models are defined; how layers connect; what tensors flow through
-operations; what executes during training/inference; how transformer
-attention, KV cache and token generation work; how RAG requests move
-through retrieval and generation; and where performance bottlenecks
-occur.
+It should answer:
 
-Static source analysis, instantiated-model inspection and runtime
-tracing are different forms of evidence and must never be conflated.
+- What the project contains.
+- Which frameworks it uses.
+- Where models are defined.
+- How layers connect.
+- What tensors flow through operations.
+- What executes during training and inference.
+- How transformer attention, KV cache and token generation work.
+- How RAG requests move through retrieval and generation.
+- Where performance bottlenecks occur.
+
+Static source analysis, instantiated-model inspection and runtime tracing
+are different forms of evidence and must never be conflated.
 
 ## 2. Users and product subsystems
 
 Target users: ML engineers, researchers, LLM engineers, RAG developers,
 students, AI teams and open-source maintainers.
 
-Subsystems: 1. Repository Intelligence --- scans files, dependencies,
-entry points, models and pipeline components. 2. Architecture Engine ---
-reconstructs model structures and computational graphs. 3. Neural
-Network Visualizer --- layers, neurons, connections, weights,
-activations and gradients. 4. Transformer/LLM Explorer --- embeddings,
-attention, Q/K/V, transformer blocks, KV cache and generation. 5. RAG
-Explorer --- ingestion, chunking, embedding, retrieval, reranking,
-context and generation. 6. Execution Observatory --- training and
-inference events. 7. Performance Observatory --- timing, throughput,
-memory and hardware telemetry.
+Subsystems:
+
+1. **Repository Intelligence** — scans files, dependencies, entry points,
+   models and pipeline components.
+2. **Architecture Engine** — reconstructs model structures and
+   computational graphs.
+3. **Neural Network Visualizer** — layers, neurons, connections, weights,
+   activations and gradients.
+4. **Transformer/LLM Explorer** — embeddings, attention, Q/K/V,
+   transformer blocks, KV cache and generation.
+5. **RAG Explorer** — ingestion, chunking, embedding, retrieval,
+   reranking, context and generation.
+6. **Execution Observatory** — training and inference events.
+7. **Performance Observatory** — timing, throughput, memory and hardware
+   telemetry.
 
 ## 3. Framework scope
 
@@ -48,19 +57,28 @@ structural inspection without runtime tracing or gradient capture.
 
 ## 4. System architecture
 
-Logical components: - Web frontend: Next.js UI, graph canvas,
-inspectors, dashboards and source navigation. - Backend API: FastAPI,
-projects, job orchestration, graph access and persistence. - Analysis
-worker: scanner, static analyzer, model discovery, adapters and graph
-normalization. - Runtime agent: explicitly approved execution and
-instrumentation. - NO-IR package: shared versioned graph and event
-schemas. - Storage: relational metadata and filesystem/object storage
-for large artifacts.
+Logical components:
 
-A modular monolith is acceptable for the MVP; preserve boundaries
+- **Web frontend:** Next.js UI, graph canvas, inspectors, dashboards and
+  source navigation.
+- **Backend API:** FastAPI; projects, job orchestration, graph access and
+  persistence.
+- **Analysis worker:** scanner, static analyzer, model discovery, adapters
+  and graph normalization. It never executes project code.
+- **Runtime agent:** explicitly approved execution and instrumentation.
+  It runs inside the target project's environment
+  ([ADR 0005](docs/architecture/adr/0005-runtime-agent-in-target-environment.md)).
+  Structural inspection and tracing go through this agent, because they
+  instantiate project code
+  ([ADR 0001](docs/architecture/adr/0001-isolated-execution-before-structural-inspection.md)).
+- **NO-IR package:** shared, versioned graph and event schemas.
+- **Storage:** relational metadata, plus filesystem or object storage for
+  large artifacts.
+
+A modular monolith is acceptable for the MVP. Preserve the boundaries
 without premature microservices.
 
-``` text
+```text
 Local Project / Git Repository / Model Artifact
                     |
              Project Connector
@@ -75,11 +93,12 @@ Local Project / Git Repository / Model Artifact
                     |
                User Selection
                     |
+          Execution Approval (if needed)
+                    |
         +-----------+-----------+
         |                       |
- Structural Inspection     Approved Runtime
-        |                       |
- Framework Adapter        Runtime Instrumentation
+ Structural Inspection     Runtime Instrumentation
+ / Tracing (runtime agent) (runtime agent)
         |                       |
         +-----------+-----------+
                     |
@@ -97,9 +116,30 @@ Local Project / Git Repository / Model Artifact
 NO-IR is the central cross-framework contract. The frontend must not
 consume framework-specific graph objects.
 
-Conceptual starting model:
+Conceptual starting model (see
+[ADR 0003](docs/architecture/adr/0003-no-ir-provenance-hierarchy-shapes-ids.md)):
 
-``` python
+```python
+Dim = int | str | None          # concrete size, named symbol ("batch"), or unknown
+Shape = list[Dim]
+
+
+class Provenance:
+    kind: str                   # static | structural | traced | runtime | inferred | user_defined
+    method: str                 # e.g. "ast", "module_traversal", "fx", "torch.export", "hook"
+    adapter: str
+    adapter_version: str
+    source_file: str | None
+    source_line: int | None
+    captured_at: str            # ISO-8601 timestamp
+
+
+class Limitation:
+    scope: str                  # graph | node | edge
+    target_id: str | None
+    reason: str                 # e.g. "dynamic control flow", "unsupported op"
+
+
 class ArchitectureGraph:
     id: str
     schema_version: str
@@ -107,64 +147,86 @@ class ArchitectureGraph:
     model_id: str
     framework: str
     framework_version: str | None
-    graph_type: str
+    graph_type: str             # application | pipeline | model | block | operation
     nodes: list["ArchitectureNode"]
     edges: list["ArchitectureEdge"]
+    limitations: list[Limitation]
+    is_complete: bool           # False whenever any capture was partial
     metadata: dict
 
 
 class ArchitectureNode:
-    id: str
+    id: str                     # deterministic; see ADR 0003
+    id_stable: bool
     name: str
+    qualified_path: str | None  # e.g. "encoder.layers.3.attn"
+    parent_id: str | None       # hierarchy
+    subgraph_ref: str | None    # lazily loaded child graph
     operation: str
     category: str
-    source_file: str | None
-    source_line: int | None
-    input_shapes: list
-    output_shapes: list
+    input_shapes: list[Shape]
+    output_shapes: list[Shape]
+    dtypes: list[str | None]
     parameters: dict
     attributes: dict
-    evidence: str
-    confidence: float | None
+    provenance: list[Provenance]   # at least one
+    confidence: float | None       # never a substitute for provenance
 
 
 class ArchitectureEdge:
-    id: str
+    id: str                     # derived from endpoints and slots
     source: str
     target: str
+    source_slot: int | None
+    target_slot: int | None
     tensor_name: str | None
-    tensor_shape: list | None
+    tensor_shape: Shape | None
     tensor_dtype: str | None
-    edge_type: str
+    edge_type: str              # data | residual | control | parameter | ...
     attributes: dict
+    provenance: list[Provenance]   # at least one
 ```
 
-This is conceptual pseudocode. Production schemas require Pydantic
-validation, explicit types, stable IDs, versioning and documented
-optionality.
+This is conceptual pseudocode. The production schemas are Phase 0 work and
+require Pydantic validation, explicit types, documented optionality and
+versioning.
 
 Initial node categories: Input, Output, Linear, Convolution, Activation,
 Normalization, Attention, Embedding, Pooling, Dropout, Residual,
 FeedForward, Router, Expert, Loss, Optimizer and CustomOperation. Custom
 categories must remain possible.
 
-Evidence provenance: - `static`: found in source. - `structural`:
-inspected from an instantiated model. - `traced`: extracted from a graph
-tracing/export process. - `runtime`: observed during execution. -
-`inferred`: heuristic or AI-derived. - `user_defined`: supplied by the
-user.
+Evidence provenance kinds:
+
+- `static` — found in source.
+- `structural` — inspected from an instantiated model.
+- `traced` — extracted by a graph tracing or export process.
+- `runtime` — observed during execution.
+- `inferred` — heuristic or AI-derived.
+- `user_defined` — supplied by the user.
 
 Preserve source references, capture method and limitations. Do not use a
 confidence score as a substitute for provenance.
 
-Support nested graphs: application, pipeline, model, block, operation
-and selected neuron/tensor detail.
+Support nested graphs: application, pipeline, model, block, operation and
+selected neuron or tensor detail.
+
+Graph validation must check, at minimum:
+
+- Unique IDs.
+- Every edge endpoint resolves.
+- Every `parent_id` resolves, and the parent links contain no cycles.
+- Every node and edge has at least one provenance record.
+- `is_complete` is false whenever any limitation is recorded.
+
+Shared frontend types are generated from these Pydantic models
+([ADR 0004](docs/architecture/adr/0004-shared-types-from-pydantic.md)).
 
 ## 6. Framework adapters
 
 Adapters isolate framework-specific logic. Conceptual interface:
 
-``` python
+```python
 class FrameworkAdapter:
     def detect(self, project): ...
     def discover_models(self, project): ...
@@ -174,65 +236,66 @@ class FrameworkAdapter:
     def capabilities(self): ...
 ```
 
-Use typed inputs/outputs and explicit capability/limitation reports in
-the final interface.
+The final interface uses typed inputs and outputs and explicit capability
+and limitation reports. `detect` and `discover_models` run in the analysis
+worker and must not execute code. `inspect` and `trace` run in the runtime
+agent after approval.
 
 ### PyTorch
 
-Use complementary approaches: - Python static analysis for discovery. -
-`nn.Module` traversal for instantiated hierarchy. - PyTorch FX for
-supported symbolic graph tracing. - `torch.export` for supported
-exported graphs. - Hooks for selected activations and gradients. -
-PyTorch Profiler for operator and performance traces.
+Use complementary approaches:
+
+- Python static analysis for discovery.
+- `nn.Module` traversal for the instantiated hierarchy.
+- PyTorch FX for supported symbolic graph tracing.
+- `torch.export` for supported exported graphs.
+- Hooks for selected activations and gradients.
+- PyTorch Profiler for operator and performance traces.
 
 Dynamic control flow, custom operators and data-dependent behavior may
-prevent complete capture. Preserve partial results and report
-limitations.
+prevent complete capture. Preserve partial results and report limitations.
 
 ### Other adapters
 
--   Hugging Face: config, module hierarchy, outputs and supported hooks.
--   ONNX: imported graph and tensor metadata.
--   TensorFlow/Keras: layer inspection and supported graph tracing.
--   JAX/Flax: adapter-specific tracing and graph capture.
--   scikit-learn: estimator and pipeline structure.
--   RAG: framework instrumentation plus source analysis and explicit
-    integrations.
+- **Hugging Face:** config, module hierarchy, outputs and supported hooks.
+- **ONNX:** imported graph and tensor metadata.
+- **TensorFlow/Keras:** layer inspection and supported graph tracing.
+- **JAX/Flax:** adapter-specific tracing and graph capture.
+- **scikit-learn:** estimator and pipeline structure.
+- **RAG:** framework instrumentation plus source analysis and explicit
+  integrations.
 
 ## 7. Repository analysis workflow
 
-1.  Connect local directory, repository or archive.
-2.  Validate path and source.
-3.  Scan files respecting ignore rules.
-4.  Detect languages, frameworks and dependency versions.
-5.  Find model classes, configs, entry points, training and inference
-    scripts.
-6.  Produce discovery report.
-7.  User selects model/pipeline.
-8.  Explain runtime requirements and request approval if needed.
-9.  Inspect or trace.
-10. Normalize to NO-IR.
-11. Validate graph and provenance.
-12. Render and report partial capture.
+The canonical workflow steps are in [CLAUDE.md](CLAUDE.md) ("Repository
+workflow").
 
-Scanner requirements: respect `.gitignore`; exclude virtual
-environments, `node_modules`, build outputs and caches by default;
-detect notebooks without executing; detect common checkpoints; identify
-configs/training/inference files; handle monorepos and nested packages;
-support multiple models; avoid secrets and large datasets by default.
+Scanner requirements:
+
+- Respect `.gitignore`.
+- Exclude virtual environments, `node_modules`, build outputs and caches
+  by default.
+- Detect notebooks without executing them.
+- Detect common checkpoint formats.
+- Identify config, training and inference files.
+- Handle monorepos and nested packages.
+- Support multiple models per project.
+- Avoid secrets and large datasets by default.
 
 Never execute project code or install dependencies during scanning.
 
 ## 8. Visualization design
 
-Main workspace: - Left: project/file/model explorer. - Center:
-interactive architecture canvas. - Right: node/edge inspector. - Bottom:
-logs, metrics, execution events and diagnostics.
+Main workspace:
+
+- **Left:** project, file and model explorer.
+- **Center:** interactive architecture canvas.
+- **Right:** node and edge inspector.
+- **Bottom:** logs, metrics, execution events and diagnostics.
 
 Navigation: Overview, Architecture, Neural Network, Transformer, RAG
 Pipeline, Training, Inference, Profiling, Source Explorer and Settings.
-Hide irrelevant views when the project does not contain that system
-type.
+Hide views that do not apply to the project's system type.
 
 Initial node components: InputNode, OutputNode, LinearNode, ConvNode,
 AttentionNode, TransformerBlockNode, NormalizationNode, EmbeddingNode,
@@ -243,62 +306,72 @@ Interactions: pan/zoom, selection, multi-selection, expand/collapse,
 search, filtering, minimap, auto-layout, grouping, highlighting, source
 navigation and SVG/PNG export.
 
-Large graph strategy: hierarchical graphs, lazy expansion, layer
-aggregation, neuron drill-down, connection filtering, weight thresholds,
-virtualized inspectors, level-of-detail rendering, canvas/WebGL for
-dense views and sampling where appropriate. Do not render every neuron
-or parameter of a large model at once.
+Large-graph strategy:
+
+- Hierarchical graphs with lazy expansion.
+- Layer aggregation and neuron drill-down.
+- Connection filtering and weight thresholds.
+- Virtualized inspectors.
+- Level-of-detail rendering.
+- Canvas or WebGL for dense views.
+- Sampling where appropriate.
+
+Do not render every neuron or parameter of a large model at once.
 
 ## 9. Neural network explorer
 
-Provide architecture-level and neuron-level modes. Architecture mode
-displays operations and meaningful blocks. Neuron mode expands
-manageable layers into individual neurons and weighted connections.
+Provide architecture-level and neuron-level modes. Architecture mode shows
+operations and meaningful blocks. Neuron mode expands manageable layers
+into individual neurons and weighted connections.
 
-Allow positive/negative weight encoding, magnitude-based
-thickness/opacity, threshold filtering and value inspection. When actual
-execution data exists, show activations and gradients. Never animate
-invented values.
+Allow positive/negative weight encoding, magnitude-based thickness and
+opacity, threshold filtering and value inspection. When real execution
+data exists, show activations and gradients. Never animate invented
+values.
 
 ## 10. Transformer and LLM explorer
 
-A GPT-style decoder may contain token embeddings, positional
-mechanisms/RoPE, transformer blocks, normalization, self-attention,
-Q/K/V projections, attention scores/masks, softmax, output projection,
-residual connections, feed-forward layers, final normalization, LM head
-and logits.
+A GPT-style decoder may contain:
 
-This is not a hardcoded template. Derive actual components from model
-config, module structure and implementation.
+- Token embeddings.
+- Positional mechanisms or RoPE.
+- Transformer blocks with normalization, self-attention and Q/K/V
+  projections.
+- Attention scores and masks, softmax and output projection.
+- Residual connections and feed-forward layers.
+- Final normalization, LM head and logits.
+
+This is not a hardcoded template. Derive the actual components from the
+model config, module structure and implementation.
 
 Support MHA, MQA, GQA, differing normalization placements, positional
-methods, MLP variants, shared embeddings and sparse routing where
+methods, MLP variants, shared embeddings and sparse routing where they are
 implemented.
 
-Attention inspector: layer/head selection, token selection, heatmaps,
-Q/K/V inspection, score matrices, softmax, head outputs and
-cross-attention where applicable. Label attention values as
-measurements, not complete explanations of reasoning.
+**Attention inspector:** layer and head selection, token selection,
+heatmaps, Q/K/V inspection, score matrices, softmax, head outputs, and
+cross-attention where applicable. Label attention values as measurements,
+not complete explanations of reasoning.
 
-KV cache inspector: key/value tensors, per-layer cache structure,
-sequence length, shapes, dtype, memory and growth during generation,
+**KV cache inspector:** key/value tensors, per-layer cache structure,
+sequence length, shapes, dtype, memory, and growth during generation,
 where supported.
 
-Token generation: prompt, tokenizer, token IDs, embeddings, transformer
-execution, logits, decoding/sampling and next-token iteration. Expose
-temperature, top-k and top-p only when supported by the actual
-implementation.
+**Token generation:** prompt, tokenizer, token IDs, embeddings,
+transformer execution, logits, decoding/sampling and next-token iteration.
+Expose temperature, top-k and top-p only when the actual implementation
+supports them.
 
-MoE inspector: router logits/probabilities, top-k selection, selected
-experts, execution, output combination, utilization and load balancing.
-Distinguish configured experts from those activated for a specific
-input.
+**MoE inspector:** router logits and probabilities, top-k selection,
+selected experts, execution, output combination, utilization and load
+balancing. Distinguish configured experts from those activated for a
+specific input.
 
 ## 11. RAG explorer
 
-Represent actual stages when present:
+Represent the actual stages when present:
 
-``` text
+```text
 Document Sources -> Loader -> Text Extraction -> Chunking
  -> Embedding Model -> Vector Database
 
@@ -308,70 +381,96 @@ User Query -> Query Embedding -> Retriever -> Reranker
 
 Do not assume all stages exist or that LangChain is used.
 
-For individual requests, show query, retrieved document IDs/chunks,
-similarity and reranking scores, final context, prompt construction,
-model invocation and output, subject to privacy controls.
+For individual requests, show the query, retrieved document IDs and
+chunks, similarity and reranking scores, final context, prompt
+construction, model invocation and output, subject to privacy controls.
 
 Start with framework-neutral tracing, then add LangChain, LlamaIndex,
-Haystack, custom FastAPI and direct vector DB integrations.
+Haystack, custom FastAPI and direct vector-database integrations.
 
 ## 12. Execution and profiling
 
-Training metrics: epoch, batch, training/validation loss, accuracy/task
-metrics, learning rate, gradient norm, weight norm, throughput and
+**Training metrics:** epoch, batch, training and validation loss, accuracy
+or task metrics, learning rate, gradient norm, weight norm, throughput and
 duration.
 
-Tensor inspection: inputs, outputs, selected activations, selected
+**Tensor inspection:** inputs, outputs, selected activations, selected
 gradients, parameters and attention matrices. Capture summaries by
-default; raw tensor capture is explicit and bounded.
+default. Raw tensor capture is explicit and bounded.
 
 Use PyTorch Profiler where appropriate for operator timing, shapes,
-CPU/CUDA activity, memory and traces. Detailed profiling can introduce
-overhead and must disclose it.
+CPU/CUDA activity, memory and traces. Detailed profiling can add overhead
+and must disclose it.
 
-Hardware telemetry, where available: CPU, RAM, GPU utilization/memory,
-temperature/power, disk and throughput. Label source and sampling
-interval.
+**Hardware telemetry**, where available: CPU, RAM, GPU utilization and
+memory, temperature and power, disk and throughput. Label the source and
+sampling interval.
 
 ## 13. API architecture
 
 Base path: `/api/v1`.
 
-Projects: - `POST /projects` - `GET /projects` - `GET /projects/{id}` -
-`DELETE /projects/{id}` - `POST /projects/{id}/scan` -
-`GET /projects/{id}/scan`
+Projects:
 
-Models: - `GET /projects/{id}/models` - `GET /models/{id}` -
-`POST /models/{id}/inspect` - `POST /models/{id}/trace` -
-`GET /models/{id}/architecture`
+- `POST /projects`
+- `GET /projects`
+- `GET /projects/{id}`
+- `DELETE /projects/{id}`
+- `POST /projects/{id}/scan`
+- `GET /projects/{id}/scan`
 
-Runs: - `POST /runs` - `GET /runs/{id}` - `POST /runs/{id}/start` -
-`POST /runs/{id}/stop` - `GET /runs/{id}/events` -
-`GET /runs/{id}/metrics`
+Models:
 
-Graphs: - `GET /graphs/{id}` - `GET /graphs/{id}/nodes/{node_id}` -
-`GET /graphs/{id}/edges/{edge_id}` - `GET /graphs/{id}/layers`
+- `GET /projects/{id}/models`
+- `GET /models/{id}`
+- `POST /models/{id}/inspect`
+- `POST /models/{id}/trace`
+- `GET /models/{id}/architecture`
+
+Runs:
+
+- `POST /runs`
+- `GET /runs/{id}`
+- `POST /runs/{id}/start`
+- `POST /runs/{id}/stop`
+- `GET /runs/{id}/events`
+- `GET /runs/{id}/metrics`
+
+Graphs:
+
+- `GET /graphs/{id}`
+- `GET /graphs/{id}/nodes/{node_id}`
+- `GET /graphs/{id}/edges/{edge_id}`
+- `GET /graphs/{id}/layers`
+
+`inspect` and `trace` create jobs that require an approved execution
+configuration (Security.md §5).
 
 Define exact schemas, pagination, authorization, error format and
 idempotency before implementation.
 
 WebSocket events may include `run.started`, `run.stopped`,
 `training.metrics`, `node.activation`, `trace.completed` and
-`trace.failed`. Every event needs schema version, event ID, run ID,
-timestamp and sequence number. Support reconnect and duplicate handling.
+`trace.failed`. Every event needs a schema version, event ID, run ID,
+timestamp and sequence number. Support reconnects and duplicate handling.
 Do not stream raw tensors by default.
 
 ## 14. Database and storage
 
 Core entities: User, Project, ProjectFile metadata, AnalysisJob,
 DetectedModel, ArchitectureGraph, ArchitectureNode, ArchitectureEdge,
-ExecutionRun, ExecutionEvent, MetricSeries, Artifact and Adapter
-metadata.
+ExecutionRun, ExecutionApproval, ExecutionEvent, MetricSeries, Artifact
+and Adapter metadata.
 
-Use PostgreSQL for persistent metadata and SQLite as an optional
-single-user mode. JSON/JSONB can hold flexible metadata. Store large
-checkpoints/traces in filesystem or object storage, not large relational
-rows. Version and compress graph payloads.
+SQLite is the default store, and PostgreSQL is supported for shared or
+hosted deployments
+([ADR 0002](docs/architecture/adr/0002-sqlite-default-storage.md)). Use
+SQLAlchemy's portable JSON type for flexible metadata. PostgreSQL-only
+features such as JSONB operators need a working SQLite fallback.
+
+Store large checkpoints, traces and high-volume telemetry in filesystem or
+object storage, not in large relational rows. Version and compress graph
+payloads.
 
 ## 15. AI-assisted understanding
 
@@ -379,28 +478,31 @@ LLMs are optional assistants, not the source of truth. Deterministic
 analysis comes first.
 
 An LLM may explain custom modules, summarize source, identify likely
-relationships, explain tensor transformations or draft docs. Provide
-relevant source, NO-IR, runtime evidence and framework metadata.
-Validate structured output. Store explanations separately from canonical
-graph data. Cite source locations and label uncertainty. Never let an
-LLM silently mutate verified graph data.
+relationships, explain tensor transformations or draft documentation.
+
+- Give it the relevant source, NO-IR, runtime evidence and framework
+  metadata.
+- Validate its structured output.
+- Store explanations separately from canonical graph data.
+- Cite source locations and label uncertainty.
+- Never let an LLM silently mutate verified graph data.
 
 ## 16. Repository layout
 
-``` text
+```text
 neural-observatory/
 ├── apps/
 │   ├── web/
-│   └── desktop/
+│   └── desktop/            # deferred (Rules.md §12); do not create yet
 ├── services/
 │   ├── api/
 │   ├── analysis-worker/
 │   └── runtime-agent/
 ├── packages/
-│   ├── no-ir/
+│   ├── no-ir/              # canonical Pydantic schemas
 │   ├── event-schema/
 │   ├── python-sdk/
-│   └── frontend-types/
+│   └── frontend-types/     # generated from no-ir / event-schema (ADR 0004)
 ├── integrations/
 │   ├── pytorch/
 │   ├── huggingface/
@@ -421,6 +523,7 @@ neural-observatory/
 │   └── rag/
 ├── docs/
 │   ├── architecture/
+│   │   └── adr/            # Architecture Decision Records
 │   ├── api/
 │   ├── adapters/
 │   ├── development/
@@ -434,67 +537,92 @@ neural-observatory/
 └── Security.md
 ```
 
-This is the target layout; create directories as needed.
+This is the target layout. Create directories only when they are needed.
 
-## 17. Milestones
+## 17. Roadmap
 
-1.  Foundation: decisions, repository structure, NO-IR and API
-    contracts.
-2.  Repository Intelligence: local connector, scanner,
-    framework/dependency detection and model discovery.
-3.  PyTorch Architecture Engine: module inspection, FX, `torch.export`,
-    shapes and graph validation.
-4.  Architecture Explorer: canvas, nodes, inspectors and source mapping.
-5.  Runtime: agent, hooks, activations, gradients, metrics and
-    profiling.
-6.  Transformer Explorer: Hugging Face, attention, QKV, KV cache,
-    generation and MoE.
-7.  RAG Explorer: pipeline detection and request tracing.
-8.  Framework expansion: ONNX, TensorFlow/Keras, JAX/Flax, scikit-learn
-    and integrations.
-9.  Production readiness: security, performance, packaging, docs and
-    release.
+The canonical, dependency-ordered roadmap is the **Priority order** in
+[CLAUDE.md](CLAUDE.md). Do not start a phase before the preceding phases
+are validated.
 
 ## 18. Validation
 
-Golden fixtures: MLP/XOR, CNN, residual network, custom transformer,
-small Hugging Face model, MoE, RAG and dynamic-control-flow model.
+The golden fixtures and required test categories are listed in
+[Rules.md §9](Rules.md).
 
-Validate layer identification, parameter counts, tensor shapes/dtypes,
-edge relationships, operation order, residual connections, source
-mappings, runtime mapping, metric consistency, lost/duplicate events and
-instrumentation overhead.
+Validate:
 
-Initial targets to benchmark, not existing guarantees: - Small
-repository scan under 10 seconds. - 1,000-node graph display under 2
-seconds once graph data is available. - Default telemetry 2--5
-updates/second. - Search under 200 ms for 10,000 nodes.
+- Layer identification.
+- Parameter counts.
+- Tensor shapes and dtypes.
+- Edge relationships and operation order.
+- Residual connections.
+- Source mappings and runtime mapping.
+- Metric consistency.
+- Lost or duplicate events.
+- Instrumentation overhead.
+
+Initial targets to benchmark (not existing guarantees):
+
+- Small repository scan in under 10 seconds.
+- A 1,000-node graph displayed in under 2 seconds once the graph data is
+  available.
+- Default telemetry at 2–5 updates per second.
+- Search in under 200 ms for 10,000 nodes.
 
 ## 19. AtlasLLM validation
 
-Use AtlasLLM as the first serious integration. Analyze its actual source
-and configuration; do not assume architecture before inspection.
+AtlasLLM is the first serious integration. It is the project owner's own
+decoder-only transformer, built from scratch in PyTorch. It is not
+complete, but it goes beyond an MVP.
 
-Inspect embeddings, positional mechanism, attention, Q/K/V,
-normalization, feed-forward, residuals, LM head, training
-loss/gradients/optimizer, inference, token generation, KV cache where
-present, and parameter counts.
+- **Local path:** `D:\WorkSpace\LLMs\AtlasLLM`. The upstream repository is
+  `github.com/igmoiiz/AtlasLLM`.
+- **Package:** `atlas-llm` 0.1.0, Python ≥ 3.11, `torch>=2.0`.
+- **Areas:** `model/`, `inference/` (including a KV cache), `training/`,
+  `data_pipeline/`, `evaluation/`, `harness/`, `safety/`, `monitoring/`,
+  plus YAML configs and its own test suite.
+- **Model shape:** model code reads hyperparameters only from a frozen
+  `ModelConfig` dataclass (`model/config.py`).
+- **Static notes:** these come from reading the files, not from
+  instantiating the model, so they have `static` evidence only. Re-verify
+  them by structural inspection:
+  - learned positional embeddings;
+  - a custom LayerNorm;
+  - GELU feed-forward;
+  - multi-head causal self-attention with a cached-prefix path.
+- **Checkpoints:** the checkpoints under `checkpoints/` are untrusted
+  artifacts. Load them only through the approved runtime path
+  (Security.md §12).
+- **AtlasMoE:** located at `D:\WorkSpace\LLMs\AtlasMoE`. As of 2026-12-07
+  it has no commits and no source files, so it cannot be validated yet.
 
-For AtlasMoE inspect router, experts, top-k selection, routing
+Analyze its actual source and configuration. Do not assume its
+architecture before inspecting it.
+
+Inspect:
+
+- Embeddings and positional mechanism.
+- Attention, Q/K/V, normalization, feed-forward and residuals.
+- LM head and parameter counts.
+- Training loss, gradients and optimizer.
+- Inference, token generation, and KV cache where present.
+
+For AtlasMoE, inspect the router, experts, top-k selection, routing
 distribution, expert utilization and load balancing.
 
-Then validate against an independent small CNN or MLP repository to
-ensure the engine is reusable and not Atlas-specific.
+Then validate against an independent small CNN or MLP repository, to make
+sure the engine is reusable and not Atlas-specific.
 
 ## 20. Differentiation
 
--   Repository-to-architecture reconstruction.
--   Architecture-to-source navigation.
--   Static and dynamic evidence.
--   Hierarchical inspection from application to operation and selected
-    neuron/tensor.
--   Unified neural network, transformer, MoE and RAG views.
--   Local-first analysis.
+- Repository-to-architecture reconstruction.
+- Architecture-to-source navigation.
+- Static and dynamic evidence.
+- Hierarchical inspection from application down to operation and selected
+  neuron or tensor.
+- Unified neural network, transformer, MoE and RAG views.
+- Local-first analysis.
 
 The primary purpose is understanding what an AI system consists of and
 how it operates, not duplicating an experiment-tracking dashboard.
