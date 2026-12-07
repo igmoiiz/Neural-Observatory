@@ -10,6 +10,7 @@ dependencies = [
     "adapter-sdk",
     "adapter-pytorch",
     "observatory-scanner",
+    "observatory-agent",
     "fastapi>=0.115,<1",
     "sqlalchemy>=2.0.36,<3",
     "alembic>=1.14,<2",
@@ -25,6 +26,7 @@ event-schema = { workspace = true }
 adapter-sdk = { workspace = true }
 adapter-pytorch = { workspace = true }
 observatory-scanner = { workspace = true }
+observatory-agent = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.25"]
