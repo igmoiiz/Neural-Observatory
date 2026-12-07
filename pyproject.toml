@@ -4,7 +4,14 @@ version = "0.0.0"
 description = "Neural Observatory workspace root (not published)."
 requires-python = ">=3.12,<3.13"
 license = "LicenseRef-Proprietary"
-dependencies = ["no-ir", "event-schema", "observatory-api"]
+dependencies = [
+    "no-ir",
+    "event-schema",
+    "adapter-sdk",
+    "adapter-pytorch",
+    "observatory-scanner",
+    "observatory-api",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8", "httpx>=0.27"]
@@ -13,12 +20,15 @@ dev = ["pytest>=8.3", "ruff>=0.8", "httpx>=0.27"]
 package = false
 
 [tool.uv.workspace]
-members = ["packages/*", "services/*"]
+members = ["packages/*", "services/*", "integrations/*"]
 
 [tool.uv.sources]
 no-ir = { workspace = true }
 event-schema = { workspace = true }
 observatory-api = { workspace = true }
+adapter-sdk = { workspace = true }
+adapter-pytorch = { workspace = true }
+observatory-scanner = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -28,8 +38,15 @@ target-version = "py312"
 select = ["E", "F", "I", "W", "B", "UP", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["no_ir", "event_schema", "observatory_api"]
+known-first-party = [
+    "no_ir",
+    "event_schema",
+    "adapter_sdk",
+    "adapter_pytorch",
+    "observatory_scanner",
+    "observatory_api",
+]
 
 [tool.pytest.ini_options]
-testpaths = ["packages", "services"]
+testpaths = ["packages", "services", "integrations"]
 addopts = "-q --strict-markers --import-mode=importlib"

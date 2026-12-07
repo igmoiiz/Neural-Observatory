@@ -1,0 +1,18 @@
+[project]
+name = "adapter-pytorch"
+version = "0.1.0"
+description = "PyTorch framework adapter (static discovery)."
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+dependencies = ["adapter-sdk", "no-ir"]
+
+[tool.uv.sources]
+no-ir = { workspace = true }
+adapter-sdk = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/adapter_pytorch"]
