@@ -36,8 +36,8 @@ phase that needs it starts.
 | `packages/no-ir/` | 0 | NO-IR Pydantic models, validation, ID helpers, JSON Schema export |
 | `packages/no-ir/schema/` | 0 | committed JSON Schema for each schema version |
 | `packages/no-ir/tests/` | 0 | unit tests for the package |
-| `packages/event-schema/` | 1 | runtime/WebSocket event envelopes |
-| `services/api/` | 1+ | FastAPI app, persistence and jobs |
+| `packages/event-schema/` | 1 (done) | runtime/WebSocket event envelopes, sequencing, bounded parsing |
+| `services/api/` | 1 (skeleton done) | FastAPI app, persistence; jobs come with the scanner |
 | `services/analysis-worker/` | 3 | scanner and static discovery |
 | `services/runtime-agent/` | 5 | approved execution, inspection and tracing |
 | `integrations/pytorch/` | 4–6 | PyTorch adapter |
@@ -143,7 +143,12 @@ class FrameworkAdapter(Protocol):
 `CaptureResult` always carries its limitations. A partial capture
 normalizes to a graph with `is_complete=False`.
 
-## 6. API contract (design)
+## 6. API contract
+
+**Implemented in Phase 1:** error format, request IDs, cursor pagination, `GET /health`,
+the projects endpoints, `GET /projects/{id}/graphs`, `GET /graphs/{id}`, Host-header
+allowlist, loopback-only binding, SQLite plus Alembic migration `0001`. Not yet implemented:
+jobs, idempotency keys, approvals, models, runs and WebSockets.
 
 These are the endpoints listed in Architecture.md §13, plus the following
 contract decisions:
@@ -161,7 +166,12 @@ contract decisions:
 - **Authorization:** single local user for the MVP. The API binds to
   `127.0.0.1` only, and every resource is still scoped by `project_id`.
 
-## 7. Runtime event contract (design)
+## 7. Runtime event contract
+
+**Implemented in Phase 1** as `packages/event-schema` 0.1.0: typed payloads per
+event type, evidence fixed per type (`runtime` or `traced`), finite-only metrics,
+tensor summaries only (no raw values), a 64 KiB parse limit, and a consumer-side
+`SequenceTracker`. Server-side replay arrives with the WebSocket transport (phase 9).
 
 Event envelope:
 
@@ -218,13 +228,41 @@ Event envelope:
 
 ## 10. Open decisions
 
-- Which AtlasLLM commit or tag to pin for golden validation.
 - The TypeScript generator tool (ADR 0004; due when `apps/web` starts).
 - Whether to build the desktop app, and with what technology.
 
 ## 11. Roadmap
 
-See **Priority order** in [CLAUDE.md](../../CLAUDE.md). Phase 0 ends when
-the NO-IR validation tests pass. The next task is the repository scanner
-(phase 3), after the event-schema package and API skeleton (phase 1
-contracts).
+See **Priority order** in [CLAUDE.md](../../CLAUDE.md). Phases 0–2 and the
+Phase 1 contracts (event schema and API skeleton) are done. The next task
+is the repository scanner (phase 3).
+
+### Duration estimate (made 2026-12-07)
+
+These figures assume one developer working with Claude at about 20–25
+focused hours a week. They are estimates, not commitments. Revise them
+after each phase.
+
+| Phase | Estimate |
+|---|---|
+| 3. Repository scanner | 1–2 weeks |
+| 4. PyTorch static discovery | 1–2 weeks |
+| 5. Execution approval and isolation baseline | 2–3 weeks |
+| 6. Structural inspection and extraction (AtlasLLM golden graph) | 3–4 weeks |
+| 7. Architecture graph UI | 3–5 weeks |
+| 8. Source-code mapping | 1–2 weeks |
+| **MVP (scan → inspect → view graph with source)** | **~11–18 weeks** |
+| 9. Runtime instrumentation and telemetry | 3–4 weeks |
+| 10. Transformer explorer | 3–4 weeks |
+| 11. MoE visualization | 1–2 weeks (needs AtlasMoE source or a fixture) |
+| 12. RAG explorer | 3–4 weeks |
+| 13. Additional framework adapters | 4–6 weeks |
+| 14. Hardening, packaging and release | 3–5 weeks |
+| **Full v1** | **~28–43 weeks** |
+
+Biggest schedule risks:
+
+- Isolation on Windows, where the resource and network limits differ from
+  Linux.
+- FX and `torch.export` failing on real models.
+- React Flow performance on large graphs.

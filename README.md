@@ -4,8 +4,13 @@ A local-first platform that connects to AI/ML repositories, discovers
 models and pipelines, reconstructs evidence-backed architectures, and
 visualizes model structure and observed execution.
 
-**Status:** Phase 0 complete: technical design plus the NO-IR schema package
-(`packages/no-ir`). Nothing user-facing is implemented yet.
+**Status:** Phase 1 complete. Done so far:
+
+- the NO-IR schema (`packages/no-ir`);
+- runtime events (`packages/event-schema`);
+- an API skeleton (`services/api`).
+
+There is no UI or scanner yet.
 
 ## Development
 
@@ -16,6 +21,7 @@ Requires [uv](https://docs.astral.sh/uv/). Python 3.12 is pinned in
 uv sync
 uv run pytest
 uv run ruff check .
+uv run neural-observatory-api   # http://127.0.0.1:8765/api/v1/health
 ```
 
 ## Documents

@@ -16,11 +16,10 @@ consequences and when to revisit it (see Rules.md §10).
 - **License:** proprietary, all rights reserved ([LICENSE.md](../../../LICENSE.md)).
 - **AtlasLLM:** the owner's from-scratch LLM, at `D:\WorkSpace\LLMs\AtlasLLM`
   (Architecture.md §19). AtlasMoE has no source yet.
+- **AtlasLLM validation pin:** commit `d579d5374690c63cbc818ada60afdb8f66ab949f`
+  (chosen 2026-12-07 at the owner's delegation: the HEAD of `main` at the time).
 
 ## Open decisions (owner input needed)
 
-- **AtlasLLM validation version.** Choose which commit or tag to pin the
-  golden validation against. This is needed before the PyTorch structural
-  inspection phase.
 - **Desktop app.** `apps/desktop/` is deferred (Rules.md §12). Whether to
   build it, and with what technology, is undecided.

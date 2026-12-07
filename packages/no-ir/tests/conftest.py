@@ -47,6 +47,11 @@ def make_node(path: str, category: str, **overrides: Any) -> dict[str, Any]:
     return node
 
 
+@pytest.fixture(name="make_node")
+def make_node_fixture():
+    return make_node
+
+
 @pytest.fixture
 def graph_data() -> dict[str, Any]:
     """A 2-layer MLP-shaped schema test graph (root -> fc1 -> act -> fc2)."""

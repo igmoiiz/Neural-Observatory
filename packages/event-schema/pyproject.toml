@@ -1,0 +1,17 @@
+[project]
+name = "event-schema"
+version = "0.1.0"
+description = "Neural Observatory runtime event envelopes, sequencing and validation."
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+dependencies = ["pydantic>=2.9,<3", "no-ir"]
+
+[tool.uv.sources]
+no-ir = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/event_schema"]
