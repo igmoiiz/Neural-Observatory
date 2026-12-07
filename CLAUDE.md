@@ -190,6 +190,11 @@ services, huge downloads or internet access.
 This is the canonical, dependency-ordered roadmap. Do not start a phase
 before the preceding phases are validated.
 
+Dates, sprint tracks and the v1 scope cuts are in
+[docs/architecture/delivery-plan.md](docs/architecture/delivery-plan.md)
+(ADR 0007). The deadline is v1 by 2027-01-31. Check that plan before starting a
+phase, and do not build items it defers until after v1.
+
 1. **Foundation and technical decisions** — repository structure, ADRs,
    and API and event contracts.
 2. **NO-IR schema and validation** — Pydantic models, graph validation,

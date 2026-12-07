@@ -237,32 +237,8 @@ See **Priority order** in [CLAUDE.md](../../CLAUDE.md). Phases 0–2 and the
 Phase 1 contracts (event schema and API skeleton) are done. The next task
 is the repository scanner (phase 3).
 
-### Duration estimate (made 2026-12-07)
+### Schedule
 
-These figures assume one developer working with Claude at about 20–25
-focused hours a week. They are estimates, not commitments. Revise them
-after each phase.
-
-| Phase | Estimate |
-|---|---|
-| 3. Repository scanner | 1–2 weeks |
-| 4. PyTorch static discovery | 1–2 weeks |
-| 5. Execution approval and isolation baseline | 2–3 weeks |
-| 6. Structural inspection and extraction (AtlasLLM golden graph) | 3–4 weeks |
-| 7. Architecture graph UI | 3–5 weeks |
-| 8. Source-code mapping | 1–2 weeks |
-| **MVP (scan → inspect → view graph with source)** | **~11–18 weeks** |
-| 9. Runtime instrumentation and telemetry | 3–4 weeks |
-| 10. Transformer explorer | 3–4 weeks |
-| 11. MoE visualization | 1–2 weeks (needs AtlasMoE source or a fixture) |
-| 12. RAG explorer | 3–4 weeks |
-| 13. Additional framework adapters | 4–6 weeks |
-| 14. Hardening, packaging and release | 3–5 weeks |
-| **Full v1** | **~28–43 weeks** |
-
-Biggest schedule risks:
-
-- Isolation on Windows, where the resource and network limits differ from
-  Linux.
-- FX and `torch.export` failing on real models.
-- React Flow performance on large graphs.
+The dated plan is [delivery-plan.md](delivery-plan.md): v1 by 2027-01-31
+([ADR 0007](adr/0007-v1-scope-for-january-deadline.md)). It replaces the
+earlier 28–43-week estimate, which assumed the full scope.
