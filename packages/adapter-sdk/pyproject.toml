@@ -1,0 +1,18 @@
+[project]
+name = "adapter-sdk"
+version = "0.1.0"
+description = "Framework adapter contract for Neural Observatory."
+requires-python = ">=3.12"
+license = "LicenseRef-Proprietary"
+dependencies = ["no-ir", "pydantic>=2.9,<3"]
+
+[tool.uv.sources]
+no-ir = { workspace = true }
+adapter-sdk = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/adapter_sdk"]

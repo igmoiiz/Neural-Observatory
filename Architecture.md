@@ -427,8 +427,9 @@ Projects:
 - `GET /projects`
 - `GET /projects/{id}`
 - `DELETE /projects/{id}`
-- `POST /projects/{id}/scan`
-- `GET /projects/{id}/scan`
+- `POST /projects/{id}/scan`: 202 and a job; an active scan is reused
+- `GET /projects/{id}/scan`: the latest job and its discovery report
+- `GET /jobs/{id}`
 
 Models:
 

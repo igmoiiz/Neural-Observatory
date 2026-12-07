@@ -4,6 +4,27 @@
 
 ### Added
 
+- W1, scanner and static discovery:
+  - `packages/adapter-sdk`: the adapter contract, plus a bounded read-only `ProjectSnapshot`.
+  - `services/analysis-worker` (`observatory_scanner`) scanner:
+    - honours root and nested `.gitignore` files;
+    - default exclusions;
+    - sensitive-file refusal;
+    - never follows symlinks or junctions;
+    - lists checkpoints and data without reading them, and flags pickle formats;
+    - file, depth and read-budget limits;
+    - manifest dependency parsing (`setup.py` via its AST, never executed);
+    - import census;
+    - entry points;
+    - a discovery report with `executed_code: false`.
+  - `integrations/pytorch` static discovery:
+    - `nn.Module` classes resolved through aliases, relative imports, re-exports and project inheritance;
+    - `__init__` attribute calls;
+    - root/submodule roles;
+    - config classes;
+    - training and inference scripts (heuristic).
+  - API: `POST/GET /projects/{id}/scan` and `GET /jobs/{id}`, backed by an in-process job runner; migration `0002`.
+
 - Phase 1:
   - `packages/event-schema` 0.1.0: typed runtime events, sequence tracking, bounded parsing, committed JSON Schema.
   - `services/api` 0.1.0: FastAPI skeleton (loopback only, Host allowlist, error format, request IDs, cursor pagination), projects endpoints, read-only NO-IR graph endpoints, SQLite storage with Alembic migration `0001`.
