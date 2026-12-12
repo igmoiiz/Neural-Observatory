@@ -16,7 +16,11 @@
     - one active run at a time, and interrupted-run recovery.
   - Runtime and run endpoints, with migration `0003`.
   - Origin and content-type guard against cross-site state-changing requests.
-
+- Phase 7a (UI track):
+  - Host allowlist in the web server (`apps/web/src/proxy.ts`), closing a DNS-rebinding read path through the API rewrite.
+  - `packages/frontend-types`: TypeScript types generated from the NO-IR JSON Schema by pinned `json-schema-to-typescript` 16.0.0, with a CI drift check (ADR 0004 records the choice).
+  - `apps/web`: Next.js 16 + TypeScript (strict) + Tailwind 4 read-only viewer. Projects and graph lists, React Flow canvas with ELK layout and per-category node components, evidence badge on every node, incomplete-capture banner, inspector with shapes, parameters, attributes, every provenance record and limitations, a keyboard-accessible node list, and loading, empty, error and partial states. `/api/v1` is proxied to the loopback API by a Next.js rewrite (no CORS).
+  - Vitest component tests and a Playwright smoke test against the real API, fed by `apps/web/e2e/fixture_api.py` (schema test data stored through `save_graph`, not golden graphs). CI `web` job.
 - W1, scanner and static discovery:
   - `packages/adapter-sdk`: the adapter contract, plus a bounded read-only `ProjectSnapshot`.
   - `services/analysis-worker` (`observatory_scanner`) scanner:

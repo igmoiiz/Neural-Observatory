@@ -30,3 +30,45 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      # Same SHA-256 checkout as the python job (actions/checkout cannot fetch it).
+      - name: Checkout (SHA-256 repository)
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$REPO_URL"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git log --oneline -1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci
+      - run: uv sync --locked
+      - name: Generated frontend types match the NO-IR schema (ADR 0004)
+        run: npm run types:check
+      - name: Schema-test fixture JSON matches its builder
+        run: uv run python apps/web/e2e/fixture_api.py check
+      - run: npm run lint -w @neural-observatory/web
+      - run: npm run typecheck -w @neural-observatory/web
+      - run: npm run test -w @neural-observatory/web
+      - run: npm run build -w @neural-observatory/web
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Playwright smoke test against the real API
+        run: npm run e2e -w @neural-observatory/web
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7

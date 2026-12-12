@@ -10,9 +10,11 @@ visualizes model structure and observed execution.
 - runtime events (`packages/event-schema`);
 - an API skeleton (`services/api`);
 - a safe repository scanner and PyTorch static discovery;
-- approved, isolated runs through a runtime agent (trusted code only).
+- approved, isolated runs through a runtime agent (trusted code only);
+- a read-only web graph viewer (`apps/web`, Phase 7a) with TypeScript types
+  generated from NO-IR (`packages/frontend-types`).
 
-There is no UI yet.
+The web UI does not yet start scans; it shows stored graphs.
 
 ## Development
 
@@ -24,6 +26,15 @@ uv sync
 uv run pytest
 uv run ruff check .
 uv run neural-observatory-api   # http://127.0.0.1:8765/api/v1/health
+```
+
+Web UI (Node.js 22+; see [apps/web/README.md](apps/web/README.md)):
+
+```
+npm ci
+npm run web:dev                 # http://127.0.0.1:3000, proxies /api/v1 to :8765
+npm run web:test
+npm run web:e2e                 # real API with schema-test graphs + Playwright
 ```
 
 ## Documents

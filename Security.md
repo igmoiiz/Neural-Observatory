@@ -241,6 +241,7 @@ Treat repository content as untrusted data:
 - Bind streams to authorized projects and runs.
 - Do not treat unguessable IDs as authorization.
 - Refuse cross-site state-changing requests to the loopback API. A request that is not GET, HEAD or OPTIONS must carry no `Origin` header or an allowlisted one. Any request body must be `application/json`. This blocks `text/plain` form posts that browsers send cross-site without a preflight check.
+- The web server also refuses any `Host` other than `127.0.0.1` or `localhost`. Its `/api/v1` rewrite replaces `Host`, so without this check a DNS-rebinding page could read the API through the web port.
 - Include event IDs and sequence numbers.
 - Reject malformed or oversized messages.
 - Prevent cross-project graph, artifact and trace access.

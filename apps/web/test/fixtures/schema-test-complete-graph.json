@@ -1,0 +1,161 @@
+{
+  "edges": [
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-a11c1fa4434e0f6870f2c112",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-97a11f891ac35a93a271f876",
+      "source_slot": null,
+      "target": "n-66325d2a68cb902fe6cd8b3b",
+      "target_slot": null,
+      "tensor": null
+    },
+    {
+      "attributes": {},
+      "edge_type": "data",
+      "id": "e-f6b4636c5d5fb14b6278e719",
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "source": "n-66325d2a68cb902fe6cd8b3b",
+      "source_slot": null,
+      "target": "n-1da16000364e28c1c6a10724",
+      "target_slot": null,
+      "tensor": null
+    }
+  ],
+  "framework": "pytorch",
+  "framework_version": null,
+  "id": "schema-test-complete",
+  "is_complete": true,
+  "level": "model",
+  "limitations": [],
+  "metadata": {
+    "fixture": "schema test data, not a golden graph"
+  },
+  "model_id": "schema-test-mlp",
+  "nodes": [
+    {
+      "attributes": {},
+      "category": "Input",
+      "confidence": null,
+      "id": "n-97a11f891ac35a93a271f876",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "synthetic",
+      "name": "x",
+      "operation": "input",
+      "outputs": [
+        {
+          "dtype": "float32",
+          "name": null,
+          "shape": [
+            "batch",
+            2
+          ]
+        }
+      ],
+      "parameters": [],
+      "parent_id": null,
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": null,
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Linear",
+      "confidence": null,
+      "id": "n-66325d2a68cb902fe6cd8b3b",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "module",
+      "name": "fc",
+      "operation": "linear",
+      "outputs": [],
+      "parameters": [
+        {
+          "count": 2,
+          "dtype": null,
+          "name": "weight",
+          "shape": [
+            1,
+            2
+          ],
+          "trainable": null
+        }
+      ],
+      "parent_id": null,
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": "fc",
+      "subgraph_ref": null
+    },
+    {
+      "attributes": {},
+      "category": "Output",
+      "confidence": null,
+      "id": "n-1da16000364e28c1c6a10724",
+      "id_stable": true,
+      "inputs": [],
+      "kind": "synthetic",
+      "name": "y",
+      "operation": "output",
+      "outputs": [],
+      "parameters": [],
+      "parent_id": null,
+      "provenance": [
+        {
+          "adapter": "schema-test-data",
+          "adapter_version": "0.1.0",
+          "captured_at": "2026-12-07T00:00:00Z",
+          "detail": "Schema test data for UI tests; hand-built, not captured from a model. Evidence kinds are varied on purpose to exercise the UI.",
+          "kind": "user_defined",
+          "method": "hand_built_fixture",
+          "source": null
+        }
+      ],
+      "qualified_path": null,
+      "subgraph_ref": null
+    }
+  ],
+  "project_id": "schema-test-project",
+  "schema_version": "0.1.0"
+}
