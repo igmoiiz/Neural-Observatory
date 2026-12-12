@@ -19,6 +19,7 @@ from observatory_api.errors import (
 from observatory_api.jobs import ScanRunner
 from observatory_api.routes import graphs, projects, runtime, scans
 from observatory_api.runtime.capabilities import IsolationCapabilities, probe_capabilities
+from observatory_api.runtime.captures import pytorch_capture_handler
 from observatory_api.runtime.supervisor import RunSupervisor
 from observatory_api.settings import LOOPBACK_HOST, Settings
 
@@ -39,7 +40,7 @@ def create_app(
     engine = create_db_engine(settings.database_url)
     factory = make_sessionmaker(engine)
     runner = ScanRunner(factory, adapters_factory)
-    supervisor = RunSupervisor(factory, capabilities)
+    supervisor = RunSupervisor(factory, capabilities, pytorch_capture_handler)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:

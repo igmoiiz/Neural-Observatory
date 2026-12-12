@@ -31,6 +31,27 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  # Real PyTorch captures. Torch is CPU-only and locked; here a missing torch fails
+  # the job, while the plain python job above skips these tests.
+  inspection:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (SHA-256 repository)
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$REPO_URL"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+          git log --oneline -1
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --group torch
+      - run: uv run --group torch pytest integrations/pytorch/tests/test_inspection.py services/api/tests/test_inspection.py
+        env:
+          NEURAL_OBSERVATORY_REQUIRE_TORCH: "1"
+
   web:
     runs-on: ubuntu-latest
     steps:

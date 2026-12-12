@@ -35,7 +35,14 @@ from event_schema import (
     RunStopped,
     RunStoppedPayload,
     StopReason,
+    TraceCompleted,
+    TraceCompletedPayload,
+    TraceFailed,
+    TraceFailedPayload,
 )
+from no_ir import ArchitectureGraph
+from observatory_api.errors import ApiError
+from observatory_api.graph_store import save_graph
 from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun
 from observatory_api.runtime.capabilities import IsolationCapabilities
 from observatory_api.runtime.config import ExecutionConfig, NetworkPolicy
@@ -46,6 +53,7 @@ TAIL_BYTES = 64 * 1024
 MAX_OUTPUT_BYTES = 32 * 1024 * 1024
 MAX_EVENTS_BYTES = 16 * 1024 * 1024
 MAX_EVENT_LINE_BYTES = 64 * 1024
+MAX_CAPTURE_BYTES = 64 * 1024 * 1024
 MAX_PROTOCOL_ERRORS = 20
 POLL_SECONDS = 0.05
 ACTIVE_RUN_STATES = ("starting", "running")
@@ -69,6 +77,28 @@ class RunError(Exception):
         self.status, self.code, self.message = status, code, message
 
 
+class CaptureRejectedError(Exception):
+    """The capture could not become a graph. ``code`` is stable, ``message`` is shown."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code, self.message = code, message
+
+
+CaptureHandler = Callable[[ExecutionConfig, str, bytes], ArchitectureGraph]
+"""(config, run_id, raw capture) -> validated graph; raises CaptureRejectedError."""
+
+
+def _read_capture(path: Path) -> bytes:
+    if path.is_symlink() or not path.is_file():
+        raise CaptureRejectedError("capture_missing", "the run produced no capture file")
+    with path.open("rb") as fh:
+        raw = fh.read(MAX_CAPTURE_BYTES + 1)
+    if len(raw) > MAX_CAPTURE_BYTES:
+        raise CaptureRejectedError("capture_too_large", "the capture exceeds the size limit")
+    return raw
+
+
 def scrubbed_environment(interpreter: str, run_dir: Path) -> dict[str, str]:
     """Allowlisted environment: no inherited secrets, tokens or PYTHON* variables."""
     home = run_dir / "home"
@@ -80,6 +110,7 @@ def scrubbed_environment(interpreter: str, run_dir: Path) -> dict[str, str]:
         "PYTHONIOENCODING": "utf-8",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONNOUSERSITE": "1",
+        "CUDA_VISIBLE_DEVICES": "-1",
         "HOME": str(home),
         "TMPDIR": str(tmp),
         "TEMP": str(tmp),
@@ -173,7 +204,9 @@ class RunSupervisor:
         self,
         factory: sessionmaker[Session],
         capabilities: Callable[[], IsolationCapabilities],
+        capture_handler: CaptureHandler,
     ) -> None:
+        self._capture_handler = capture_handler
         self._factory = factory
         self._capabilities = capabilities
         self._lock = threading.Lock()
@@ -269,16 +302,16 @@ class RunSupervisor:
         run_dir = Path(tempfile.mkdtemp(prefix="no-run-"))
         events_file = run_dir / "events.jsonl"
         events_file.touch()
-        argv = [part.replace("{events_file}", str(events_file)) for part in config.command]
+        capture_file = run_dir / "capture.json"
+        paths = {"{events_file}": str(events_file), "{capture_file}": str(capture_file)}
+        argv = [paths.get(part, part) for part in config.command]
         sequence = 0
-        stamped: list[tuple[int, str, str, datetime]] = []
         stdout, stderr = _Tail(), _Tail()
         protocol_errors: list[str] = []
         reason, error_code, exit_code = StopReason.COMPLETED, None, None
 
         def emit(event) -> None:
             nonlocal sequence
-            stamped.append((event.sequence, str(event.event_id), event.type, event.timestamp))
             with self._factory() as s:
                 s.add(
                     ExecutionEvent(
@@ -330,7 +363,25 @@ class RunSupervisor:
             except (ValueError, KeyError, TypeError, ValidationError) as exc:
                 protocol_errors.append(f"{type(exc).__name__}: {str(exc)[:200]}")
 
+        def store_capture() -> None:
+            """Normalize the capture server-side and store the graph, then report it."""
+            graph = self._capture_handler(config, run_id, _read_capture(capture_file))
+            with self._factory() as s:
+                record = save_graph(s, config.project_id, graph)
+            self._set(run_id, graph_record_id=record.id)
+            emit(
+                TraceCompleted(
+                    **envelope(),
+                    payload=TraceCompletedPayload(
+                        graph_id=graph.id,
+                        is_complete=graph.is_complete,
+                        limitation_count=len(graph.limitations),
+                    ),
+                )
+            )
+
         proc = None
+        failure_message: str | None = None
         try:
             env = scrubbed_environment(config.interpreter, run_dir)
             proc = _Process(config, argv, env)
@@ -381,13 +432,27 @@ class RunSupervisor:
                     if exit_code == ISOLATION_FAILED_EXIT and sys.platform != "win32"
                     else "nonzero_exit"
                 )
+            if reason is StopReason.COMPLETED and config.recipe is not None:
+                try:
+                    store_capture()
+                except (CaptureRejectedError, ApiError) as exc:
+                    reason, error_code = StopReason.FAILED, exc.code
+                    failure_message = exc.message[:1000]
+                    emit(
+                        TraceFailed(
+                            **envelope(),
+                            payload=TraceFailedPayload(
+                                error_code=exc.code, message=failure_message
+                            ),
+                        )
+                    )
         except Exception as exc:
             log.exception("run %s failed to execute", run_id)
             reason, error_code = StopReason.FAILED, f"launch_failed:{type(exc).__name__}"
         finally:
             if proc is not None:
                 proc.close()
-            message = "; ".join(protocol_errors[:5]) or None
+            message = failure_message or "; ".join(protocol_errors[:5]) or None
             try:
                 emit(
                     RunStopped(

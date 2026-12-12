@@ -12,6 +12,7 @@ consequences and when to revisit it (see Rules.md §10).
 | [0005](0005-runtime-agent-in-target-environment.md) | The runtime agent runs inside the target project's environment | Accepted |
 | [0006](0006-uv-workspace.md) | Python workspace managed with uv | Accepted |
 | [0007](0007-v1-scope-for-january-deadline.md) | v1 scope fitted to the 2027-01-31 deadline | Accepted |
+| [0008](0008-inspection-recipes-and-capture.md) | Inspection recipes, meta-device capture and server-side normalization | Proposed |
 
 ## Resolved by the owner
 

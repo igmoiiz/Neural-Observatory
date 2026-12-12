@@ -126,6 +126,11 @@ class ExecutionRun(Base):
     isolation: Mapped[str | None] = mapped_column(Text, nullable=True)
     stdout_tail: Mapped[str | None] = mapped_column(Text, nullable=True)
     stderr_tail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    graph_record_id: Mapped[str | None] = mapped_column(
+        ForeignKey("architecture_graphs.id", ondelete="SET NULL", name="fk_execution_runs_graph"),
+        nullable=True,
+    )
+    """Graph produced by an inspection run."""
 
 
 class ExecutionEvent(Base):

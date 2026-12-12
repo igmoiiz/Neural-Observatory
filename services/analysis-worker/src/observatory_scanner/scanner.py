@@ -177,6 +177,12 @@ def _sensitive(name: str) -> bool:
     return any(fnmatch.fnmatchcase(lowered, pattern) for pattern in SENSITIVE_FILE_PATTERNS)
 
 
+def is_sensitive_path(rel_path: str) -> bool:
+    """True if the scanner would refuse this relative path as a secret."""
+    *dirs, name = rel_path.split("/")
+    return _sensitive(name) or any(d.lower() in SENSITIVE_DIRS for d in dirs)
+
+
 def _classify(
     name: str, size: int, limits: ScanLimits
 ) -> tuple[FileKind, str | None, bool, str | None]:

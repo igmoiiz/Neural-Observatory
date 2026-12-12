@@ -4,13 +4,14 @@ A local-first platform that connects to AI/ML repositories, discovers
 models and pipelines, reconstructs evidence-backed architectures, and
 visualizes model structure and observed execution.
 
-**Status:** W2 complete. Done so far:
+**Status:** W3 complete on fixture models. Done so far:
 
 - the NO-IR schema (`packages/no-ir`);
 - runtime events (`packages/event-schema`);
 - an API skeleton (`services/api`);
 - a safe repository scanner and PyTorch static discovery;
 - approved, isolated runs through a runtime agent (trusted code only);
+- structural inspection and tracing of PyTorch models into NO-IR graphs;
 - a read-only web graph viewer (`apps/web`, Phase 7a) with TypeScript types
   generated from NO-IR (`packages/frontend-types`).
 
@@ -24,6 +25,7 @@ Requires [uv](https://docs.astral.sh/uv/). Python 3.12 is pinned in
 ```
 uv sync
 uv run pytest
+uv run --group torch pytest     # also runs the PyTorch inspection tests (CPU-only torch)
 uv run ruff check .
 uv run neural-observatory-api   # http://127.0.0.1:8765/api/v1/health
 ```

@@ -14,6 +14,8 @@ date and a scope cut, and runs two tracks in parallel from week 2.
 |---|---|
 | 0–2 Foundation and NO-IR | Merged in PR #1 and PR #2 |
 | 1 Contracts | Event schema and API skeleton, merged in PR #3 |
+| 6 Structural inspection (W3) | Built 2026-12-12 on fixture models. The AtlasLLM reference graph still needs an approved environment and run |
+| 7a Web graph viewer (UI W2) | Merged in PR #6 |
 | 5 Approval and isolation baseline (W2) | Delivered 2026-12-07 (see below) |
 | 3–4 Scanner and static discovery (W1) | Scanner, PyTorch static discovery and scan jobs API, delivered 2026-12-07, ahead of the W1 slot |
 
