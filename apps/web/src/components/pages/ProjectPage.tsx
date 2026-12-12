@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useProject, useProjectGraphs } from "@/lib/queries";
+import { ScanPanel } from "../inspect/ScanPanel";
 import { EmptyState, ErrorState, LoadingState } from "../states";
 
 export function ProjectPage({ projectId }: { projectId: string }) {
@@ -13,7 +14,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     return <ErrorState title="Could not load project" error={project.error} onRetry={() => project.refetch()} />;
   }
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="h-full overflow-y-auto px-[max(1.5rem,calc((100%-45rem)/2))] py-6">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm">
         <Link href="/" className="text-blue-800 underline">
           Projects
@@ -21,14 +22,15 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       </nav>
       <h1 className="text-xl font-semibold">{project.data?.name ?? "Project"}</h1>
       {project.data ? <p className="mb-4 font-mono text-xs text-stone-600">{project.data.root_path}</p> : null}
-      <h2 className="mb-2 text-base font-semibold">Architecture graphs</h2>
+      <ScanPanel projectId={projectId} />
+      <h2 className="mb-2 mt-8 text-base font-semibold">Architecture graphs</h2>
       {graphs.isPending ? (
         <LoadingState label="Loading graphs…" />
       ) : graphs.isError ? (
         <ErrorState title="Could not load graphs" error={graphs.error} onRetry={() => graphs.refetch()} />
       ) : items.length === 0 ? (
         <EmptyState title="No graphs stored for this project.">
-          Graphs appear here after structural inspection or tracing stores one. Nothing has been captured yet.
+          Scan the project, then inspect one of its models to capture a graph.
         </EmptyState>
       ) : (
         <>

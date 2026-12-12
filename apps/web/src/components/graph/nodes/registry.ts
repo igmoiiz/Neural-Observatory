@@ -18,8 +18,9 @@ import {
 } from "./CategoryNodes";
 
 export const nodeTypes = {
-  input: InputNode,
-  output: OutputNode,
+  // Not "input"/"output": React Flow draws its own box around those type names.
+  modelInput: InputNode,
+  modelOutput: OutputNode,
   linear: LinearNode,
   conv: ConvNode,
   attention: AttentionNode,
@@ -38,8 +39,8 @@ export const nodeTypes = {
 export type NodeTypeKey = keyof typeof nodeTypes;
 
 const BY_CATEGORY: Record<string, NodeTypeKey> = {
-  Input: "input",
-  Output: "output",
+  Input: "modelInput",
+  Output: "modelOutput",
   Linear: "linear",
   Convolution: "conv",
   Attention: "attention",

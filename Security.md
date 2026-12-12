@@ -107,6 +107,8 @@ Before runtime analysis, show:
   - config files must be regular, non-sensitive files inside the project;
   - the capture file is size-limited, validated and normalized on the server;
   - checkpoints are not loaded, tensor values are not recorded, and CUDA devices are hidden from the run.
+- The web UI sends the hash of the configuration it displayed. If a config file, the scan or the machine's isolation changed since, the approval is refused and must be reviewed again.
+- Project source is served only through a stored graph, and only for files its provenance references. Sensitive names and symlinks are refused.
 
 Require explicit approval for each new execution configuration.
 Connecting a repository is not approval. Provide stop and cancel controls,

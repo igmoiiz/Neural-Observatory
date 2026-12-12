@@ -11,3 +11,9 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
+
+// React Flow reads the zoom level from a CSS transform once nodes are mounted.
+class DOMMatrixStub {
+  m22 = 1;
+}
+globalThis.DOMMatrixReadOnly ??= DOMMatrixStub as unknown as typeof DOMMatrixReadOnly;

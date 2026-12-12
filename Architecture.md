@@ -459,6 +459,7 @@ Runs:
 Graphs:
 
 - `GET /graphs/{id}`
+- `GET /graphs/{id}/source?path=`: a source file the graph's provenance references; any other path is refused
 - `GET /graphs/{id}/nodes/{node_id}`
 - `GET /graphs/{id}/edges/{edge_id}`
 - `GET /graphs/{id}/layers`

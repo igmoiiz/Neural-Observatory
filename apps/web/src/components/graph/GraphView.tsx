@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { ancestors, expandableIds, initialExpansion, visibleGraph } from "@/lib/collapse";
 import type { Graph } from "@/lib/graph";
 import { EmptyState } from "../states";
 import { GraphCanvas } from "./GraphCanvas";
 import { IncompleteBanner } from "./IncompleteBanner";
 import { Inspector, type Selection } from "./Inspector";
 import { NodeList } from "./NodeList";
+import { ToggleContext } from "./ToggleButton";
 
 export function GraphHeader({ graph }: { graph: Graph }) {
   const meta = Object.entries(graph.metadata);
@@ -29,23 +31,64 @@ export function GraphHeader({ graph }: { graph: Graph }) {
         <span data-testid="graph-counts">
           {graph.nodes.length} nodes · {graph.edges.length} edges
         </span>{" "}
+        {typeof graph.metadata.total_parameters === "number" ? (
+          <>· {graph.metadata.total_parameters.toLocaleString("en-US")} parameters </>
+        ) : null}
         · {graph.is_complete ? "producer asserts complete capture" : "incomplete capture"}
       </p>
       {meta.length > 0 ? (
-        <p className="text-xs text-stone-600">
-          {meta.map(([k, v]) => (
-            <span key={k} className="mr-3">
-              {k}: {typeof v === "string" ? v : JSON.stringify(v)}
-            </span>
-          ))}
-        </p>
+        <details className="text-xs text-stone-700">
+          <summary className="cursor-pointer">Capture details</summary>
+          <dl className="max-h-40 overflow-y-auto pl-3">
+            {meta.map(([k, v]) => (
+              <div key={k} className="flex gap-2">
+                <dt className="shrink-0 font-medium">{k.replaceAll("_", " ")}</dt>
+                <dd className="min-w-0 break-all font-mono">{typeof v === "string" ? v : JSON.stringify(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       ) : null}
     </header>
   );
 }
 
-export function GraphView({ graph }: { graph: Graph }) {
+export function GraphView({ graph, recordId }: { graph: Graph; recordId?: string }) {
   const [selection, setSelection] = useState<Selection>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => initialExpansion(graph));
+  const visible = useMemo(() => visibleGraph(graph, expanded), [graph, expanded]);
+  const expandable = useMemo(() => expandableIds(graph), [graph]);
+
+  const toggle = useCallback(
+    (id: string) => {
+      const next = new Set(expanded);
+      if (!next.delete(id)) next.add(id);
+      setExpanded(next);
+      // Never leave something selected that is no longer drawn.
+      setSelection((current) => {
+        if (!current) return current;
+        const shown = visibleGraph(graph, next);
+        const list: { id: string }[] = current.kind === "node" ? shown.nodes : shown.edges;
+        return list.some((item) => item.id === current.id) ? current : null;
+      });
+    },
+    [expanded, graph],
+  );
+
+  // Selecting something inside a collapsed block opens the way to it.
+  const select = useCallback(
+    (next: Selection) => {
+      setSelection(next);
+      if (!next) return;
+      const edge = next.kind === "edge" ? graph.edges.find((e) => e.id === next.id) : undefined;
+      if (edge && visible.edges.some((e) => e.id === edge.id)) return;
+      const targets = next.kind === "node" ? [next.id] : edge ? [edge.source, edge.target] : [];
+      const missing = targets.flatMap((id) => ancestors(graph, id)).filter((id) => !expanded.has(id));
+      if (missing.length > 0) setExpanded(new Set([...expanded, ...missing]));
+    },
+    [expanded, graph, visible],
+  );
+  const findGroup = useCallback((id: string) => visible.edges.find((e) => e.id === id), [visible]);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <GraphHeader graph={graph} />
@@ -55,17 +98,42 @@ export function GraphView({ graph }: { graph: Graph }) {
           The stored graph is valid but records no nodes. Nothing is drawn rather than guessing a structure.
         </EmptyState>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_24rem]">
-          <div className="min-h-0 border-r border-stone-300 bg-stone-50">
-            <NodeList graph={graph} selection={selection} onSelect={setSelection} />
+        <ToggleContext value={toggle}>
+          <div className="flex items-center gap-2 border-b border-stone-300 bg-white px-4 py-1 text-xs">
+            <span data-testid="visible-count">
+              Showing {visible.nodes.length} of {graph.nodes.length} nodes
+            </span>
+            <button
+              type="button"
+              className="rounded border border-stone-500 px-2 py-0.5"
+              onClick={() => setExpanded(expandable)}
+              disabled={expanded.size === expandable.size}
+            >
+              Expand all
+            </button>
+            <button
+              type="button"
+              className="rounded border border-stone-500 px-2 py-0.5"
+              onClick={() => {
+                setExpanded(initialExpansion(graph));
+                setSelection(null);
+              }}
+            >
+              Reset view
+            </button>
           </div>
-          <div className="min-h-0">
-            <GraphCanvas graph={graph} selection={selection} onSelect={setSelection} />
+          <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_24rem]">
+            <div className="min-h-0 border-r border-stone-300 bg-stone-50">
+              <NodeList graph={graph} expanded={expanded} selection={selection} onSelect={select} />
+            </div>
+            <div className="min-h-0">
+              <GraphCanvas graph={graph} expanded={expanded} selection={selection} onSelect={select} />
+            </div>
+            <div className="min-h-0 border-l border-stone-300 bg-white">
+              <Inspector graph={graph} selection={selection} onSelect={select} recordId={recordId} findGroup={findGroup} />
+            </div>
           </div>
-          <div className="min-h-0 border-l border-stone-300 bg-white">
-            <Inspector graph={graph} selection={selection} onSelect={setSelection} />
-          </div>
-        </div>
+        </ToggleContext>
       )}
     </div>
   );
