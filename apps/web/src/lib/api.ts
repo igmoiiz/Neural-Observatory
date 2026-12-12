@@ -1,5 +1,18 @@
 import type { ArchitectureGraph } from "@neural-observatory/frontend-types";
-import type { ErrorEnvelope, GraphSummary, Page, ProjectOut } from "./api-types";
+import type {
+  Disclosure,
+  ErrorEnvelope,
+  ExecutionRequest,
+  GraphSummary,
+  InterpreterCandidate,
+  IsolationCapabilities,
+  JobOut,
+  Page,
+  ProjectOut,
+  RunOut,
+  ScanOut,
+  SourceFile,
+} from "./api-types";
 
 /** Same-origin prefix; next.config.ts rewrites it to the loopback API. */
 export const API_PREFIX = "/api/v1";
@@ -62,6 +75,17 @@ export async function fetchJson<T>(path: string, init?: RequestInit): Promise<T>
   );
 }
 
+function post<T>(path: string, body?: unknown): Promise<T> {
+  if (body === undefined) return fetchJson<T>(path, { method: "POST" });
+  return fetchJson<T>(path, {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const id = encodeURIComponent;
+
 function pageQuery(cursor: string | null | undefined): string {
   return cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
 }
@@ -77,4 +101,22 @@ export const api = {
     ),
   getGraph: (recordId: string) =>
     fetchJson<ArchitectureGraph>(`/graphs/${encodeURIComponent(recordId)}`),
+  getSource: (recordId: string, path: string) =>
+    fetchJson<SourceFile>(`/graphs/${id(recordId)}/source?path=${id(path)}`),
+
+  createProject: (name: string, rootPath: string) => post<ProjectOut>("/projects", { name, root_path: rootPath }),
+  startScan: (projectId: string) => post<JobOut>(`/projects/${id(projectId)}/scan`),
+  getScan: (projectId: string) => fetchJson<ScanOut>(`/projects/${id(projectId)}/scan`),
+  listInterpreters: (projectId: string) =>
+    fetchJson<InterpreterCandidate[]>(`/projects/${id(projectId)}/interpreters`),
+  getCapabilities: () => fetchJson<IsolationCapabilities>("/runtime/capabilities"),
+  previewApproval: (projectId: string, request: ExecutionRequest) =>
+    post<Disclosure>(`/projects/${id(projectId)}/approvals/preview`, request),
+  /** Refused by the API unless what would run still matches `shownHash`. */
+  approve: (projectId: string, request: ExecutionRequest, shownHash: string) =>
+    post<{ id: string }>(`/projects/${id(projectId)}/approvals?expected_hash=${id(shownHash)}`, request),
+  createRun: (approvalId: string) => post<RunOut>("/runs", { approval_id: approvalId }),
+  startRun: (runId: string) => post<RunOut>(`/runs/${id(runId)}/start`),
+  stopRun: (runId: string) => post<RunOut>(`/runs/${id(runId)}/stop`),
+  getRun: (runId: string) => fetchJson<RunOut>(`/runs/${id(runId)}`),
 };

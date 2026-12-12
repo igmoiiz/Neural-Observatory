@@ -15,10 +15,16 @@ def default_database_url() -> str:
     return f"sqlite:///{(data_dir / 'observatory.db').as_posix()}"
 
 
+def default_environments_dir() -> str:
+    return str(Path.home() / ".neural-observatory" / "envs")
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(default_factory=default_database_url)
     port: int = DEFAULT_PORT
+    environments_dir: str = field(default_factory=default_environments_dir)
+    """Virtual environments kept outside projects; offered as interpreter candidates."""
     allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")
     """Accepted ``Host`` headers; guards the loopback API against DNS rebinding."""
     allowed_origins: tuple[str, ...] = (

@@ -1,8 +1,8 @@
 import ELK, { type ElkExtendedEdge, type ElkNode } from "elkjs/lib/elk.bundled.js";
-import { childrenByParent, type Graph } from "./graph";
+import { childrenByParent, type Node } from "./graph";
 
 // Fixed leaf size so layout does not depend on DOM measurement.
-export const LEAF_WIDTH = 232;
+export const LEAF_WIDTH = 264;
 export const LEAF_HEIGHT = 112;
 const CONTAINER_PADDING = "[top=56,left=20,bottom=20,right=20]";
 
@@ -11,6 +11,12 @@ export interface Box {
   y: number;
   width: number;
   height: number;
+}
+
+/** Just what layout needs; satisfied by a full graph and by a collapsed view of one. */
+export interface LayoutInput {
+  nodes: Node[];
+  edges: { id: string; source: string; target: string }[];
 }
 
 export interface LayoutResult {
@@ -23,7 +29,7 @@ export interface LayoutResult {
 
 const elk = new ELK();
 
-function buildElk(graph: Graph): ElkNode {
+function buildElk(graph: LayoutInput): ElkNode {
   const byParent = childrenByParent(graph.nodes);
   const toElk = (parent: string | null): ElkNode[] =>
     (byParent.get(parent) ?? []).map((node) => {
@@ -63,7 +69,7 @@ function collect(nodes: ElkNode[] | undefined, out: Map<string, Box>): void {
 }
 
 /** Plain nested column layout, used only when ELK throws. */
-function fallbackLayout(graph: Graph): Map<string, Box> {
+function fallbackLayout(graph: LayoutInput): Map<string, Box> {
   const byParent = childrenByParent(graph.nodes);
   const boxes = new Map<string, Box>();
   const place = (parent: string | null, top: number, left: number): { width: number; height: number } => {
@@ -86,7 +92,7 @@ function fallbackLayout(graph: Graph): Map<string, Box> {
   return boxes;
 }
 
-export async function layoutGraph(graph: Graph): Promise<LayoutResult> {
+export async function layoutGraph(graph: LayoutInput): Promise<LayoutResult> {
   try {
     const result = await elk.layout(buildElk(graph));
     const boxes = new Map<string, Box>();

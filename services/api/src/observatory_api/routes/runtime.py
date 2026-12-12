@@ -124,9 +124,13 @@ def capabilities(request: Request) -> IsolationCapabilities:
 
 
 @router.get("/projects/{project_id}/interpreters", response_model=list[InterpreterCandidate])
-def interpreters(project_id: str, session: SessionDep) -> list[InterpreterCandidate]:
+def interpreters(
+    project_id: str, request: Request, session: SessionDep
+) -> list[InterpreterCandidate]:
     """Candidate interpreters found from pyvenv.cfg files. Nothing is launched."""
-    return find_interpreters(_project(session, project_id).root_path)
+    return find_interpreters(
+        _project(session, project_id).root_path, request.app.state.settings.environments_dir
+    )
 
 
 @router.post("/projects/{project_id}/approvals/preview", response_model=Disclosure)
@@ -139,10 +143,22 @@ def preview_approval(
 
 @router.post("/projects/{project_id}/approvals", status_code=201, response_model=ApprovalOut)
 def create_approval(
-    project_id: str, body: ExecutionRequest, request: Request, session: SessionDep
+    project_id: str,
+    body: ExecutionRequest,
+    request: Request,
+    session: SessionDep,
+    expected_hash: Annotated[str | None, Query(pattern=r"^[0-9a-f]{64}$")] = None,
 ) -> ApprovalOut:
-    """Record the user's explicit approval of this exact configuration."""
+    """Record the user's explicit approval of this exact configuration.
+
+    ``expected_hash`` is the ``config_hash`` the user was shown. If a config file,
+    the scan or the machine's isolation changed since, nothing is approved.
+    """
     disclosure = _disclose(request, session, project_id, body)
+    if expected_hash is not None and expected_hash != disclosure.config_hash:
+        raise ApiError(
+            409, "approval_changed", "what would run has changed since the preview; review it again"
+        )
     record = ExecutionApproval(
         project_id=project_id,
         config_hash=disclosure.config_hash,

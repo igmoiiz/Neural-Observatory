@@ -1,6 +1,8 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { displayName } from "@/lib/collapse";
 import { evidenceKinds, formatShape } from "@/lib/graph";
 import { EvidenceBadges } from "../EvidenceBadge";
+import { ToggleButton } from "../ToggleButton";
 import type { FlowNode } from "./types";
 
 export type ShellVariant = "box" | "pill" | "double" | "dashed";
@@ -20,7 +22,7 @@ export interface ShellProps extends NodeProps<FlowNode> {
 
 /** Shared body for leaf nodes. Shows only values present in the NO-IR node. */
 export function NodeShell({ data, selected, glyph, variant = "box", accent }: ShellProps) {
-  const { node, limitationCount } = data;
+  const { node, limitationCount, insideCount } = data;
   const output = node.outputs[0];
   return (
     <div
@@ -36,10 +38,11 @@ export function NodeShell({ data, selected, glyph, variant = "box", accent }: Sh
         <span aria-hidden="true" className="w-4 text-center text-base leading-none">
           {glyph}
         </span>
-        <span className="truncate text-sm font-semibold text-stone-900">{node.name}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900">{displayName(node)}</span>
+        {insideCount > 0 ? <ToggleButton id={node.id} name={displayName(node)} expanded={false} hidden={insideCount} /> : null}
       </div>
       <div className="truncate text-[11px] text-stone-700">
-        <span className="font-medium">{node.category}</span> · {node.operation}
+        <span className="font-medium">{node.category.replace(/^custom:/, "")}</span> · {node.operation.split(".").at(-1)}
       </div>
       {output ? (
         <div className="truncate font-mono text-[11px] text-stone-700" title="First output shape">

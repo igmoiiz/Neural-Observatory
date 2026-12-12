@@ -91,6 +91,18 @@ def test_preview_discloses_code_execution_and_resolved_arguments(client, scanned
     assert "ignored" not in json.dumps(disclosure)  # only the named key is read into the recipe
 
 
+def test_approval_must_match_the_preview(client, scanned, project_dir):
+    shown = preview(client, scanned).json()["config_hash"]
+    url = f"{BASE}/projects/{scanned['id']}/approvals"
+    config = project_dir / "config.yaml"
+    config.write_text(config.read_text().replace("n_layers: 2", "n_layers: 3"))
+    changed = client.post(url, json=body(), params={"expected_hash": shown})
+    assert changed.status_code == 409
+    assert changed.json()["error"]["code"] == "approval_changed"
+    again = preview(client, scanned).json()["config_hash"]
+    assert client.post(url, json=body(), params={"expected_hash": again}).status_code == 201
+
+
 def test_scan_is_required_first(client, project):
     assert preview(client, project).json()["error"]["code"] == "scan_required"
 

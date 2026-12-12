@@ -1,6 +1,7 @@
-# apps/web — Neural Observatory web UI (Phase 7a)
+# apps/web — Neural Observatory web UI
 
-A read-only viewer for NO-IR architecture graphs stored by `services/api`.
+Add a local folder, scan it, approve and run a model inspection, then explore the
+captured NO-IR graph down to its source code.
 
 - Next.js 16 (App Router), TypeScript `strict`, Tailwind CSS 4.
 - TanStack Query for API data; React Flow (`@xyflow/react` 13) for the
@@ -80,17 +81,20 @@ from the builder (`... check`).
 - The node list mirrors the hierarchy and is the screen-reader-friendly way
   to browse the graph.
 
-## Known limitations (Phase 7a)
+## Known limitations
 
-- All nodes render at once. Hierarchy expand/collapse and lazy subgraphs are
-  Phase 7b; very large graphs will be slow.
+- The whole graph is loaded at once. Blocks collapse, but "Expand all" on a very
+  large graph will be slow.
+- The inspection form takes one example input. Models with several inputs need the
+  API.
+- Runs are not listed, so leaving the page during a run loses its progress view.
+  A captured graph still appears on the project page.
 - `subgraph_ref` is shown in the inspector but not followed.
 - Layout runs on the main thread (`elk.bundled.js`). If ELK fails, a plain
   column layout is used and a notice says so.
 - API envelope types are hand-written (`src/lib/api-types.ts`); only NO-IR
   types are generated so far.
-- No search, filtering, minimap-driven navigation shortcuts, source
-  navigation (Phase 8) or SVG/PNG export yet.
+- No search, filtering or SVG/PNG export yet.
 - The layout targets desktop widths; narrow screens are not designed for.
 - `packages/frontend-types/scripts/generate.mjs` pins NO-IR schema version
   `0.1.0`; a new schema file version must be wired in by hand (the drift

@@ -46,6 +46,8 @@ PARTIAL_PATH = FIXTURE_DIR / "schema-test-partial-graph.json"
 COMPLETE_PATH = FIXTURE_DIR / "schema-test-complete-graph.json"
 PLACEHOLDER_PROJECT = "schema-test-project"
 DEFAULT_E2E_PORT = 8799
+E2E_WEB_PORT = 3100
+"""Must match WEB_PORT in playwright.config.ts."""
 
 CAPTURED_AT = datetime(2026, 12, 7, tzinfo=UTC)
 NOTE = (
@@ -402,7 +404,14 @@ def serve() -> None:
     workdir = Path(tempfile.mkdtemp(prefix="no-web-e2e-"))
     database_url = f"sqlite:///{(workdir / 'e2e.db').as_posix()}"
     upgrade_database(database_url)
-    app = create_app(Settings(database_url=database_url, port=port))
+    app = create_app(
+        Settings(
+            database_url=database_url,
+            port=port,
+            environments_dir=str(workdir / "envs"),
+            allowed_origins=(f"http://{LOOPBACK_HOST}:{E2E_WEB_PORT}",),
+        )
+    )
 
     with app.state.sessionmaker() as session:
         roots = {name: workdir / name for name in ("schema-test-repo", "empty-repo")}

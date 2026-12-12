@@ -408,6 +408,17 @@ def test_probe_through_real_venv_launcher(app, client, project, project_dir):
     assert events[0]["payload"]["environment"]["python_version"].startswith("3.")
 
 
+def test_shared_environments_are_offered_without_launching(client, project, tmp_path):
+    venv = tmp_path / "envs" / "shared"
+    exe = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    exe.parent.mkdir(parents=True)
+    exe.write_text("not an executable: launching it would fail")
+    (venv / "pyvenv.cfg").write_text("version_info = 3.14.3\n")
+    (tmp_path / "envs" / "not-a-venv").mkdir()
+    found = client.get(f"{BASE}/projects/{project['id']}/interpreters").json()
+    assert [(c["venv_dir"], c["version"]) for c in found] == [(str(venv), "3.14.3")]
+
+
 # ------------------------------------------------------------ cross-site guard
 
 

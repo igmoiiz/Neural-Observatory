@@ -33,19 +33,28 @@ def _read_cfg(cfg: Path) -> dict[str, str]:
     return values
 
 
-def find_interpreters(project_root: str) -> list[InterpreterCandidate]:
+MAX_SHARED_ENVIRONMENTS = 100
+
+
+def find_interpreters(
+    project_root: str, environments_dir: str | None = None
+) -> list[InterpreterCandidate]:
+    """Virtual environments in the project, then ones kept in ``environments_dir``."""
     root = Path(project_root)
+    places = [(root / name, name) for name in VENV_DIRS]
+    if environments_dir is not None and Path(environments_dir).is_dir():
+        shared = sorted(p for p in Path(environments_dir).iterdir() if p.is_dir())
+        places += [(p, str(p)) for p in shared[:MAX_SHARED_ENVIRONMENTS]]
     exe = Path("Scripts", "python.exe") if sys.platform == "win32" else Path("bin", "python")
     found = []
-    for name in VENV_DIRS:
-        venv = root / name
+    for venv, label in places:
         cfg = _read_cfg(venv / "pyvenv.cfg")
         candidate = venv / exe
         if cfg and candidate.exists():
             found.append(
                 InterpreterCandidate(
                     path=str(candidate),
-                    venv_dir=name,
+                    venv_dir=label,
                     version=cfg.get("version") or cfg.get("version_info"),
                     home=cfg.get("home"),
                 )

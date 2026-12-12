@@ -1,7 +1,9 @@
 import type { NodeProps } from "@xyflow/react";
+import { displayName } from "@/lib/collapse";
 import { evidenceKinds } from "@/lib/graph";
 import { Handle, Position } from "@xyflow/react";
 import { EvidenceBadges } from "../EvidenceBadge";
+import { ToggleButton } from "../ToggleButton";
 import { NodeShell } from "./NodeShell";
 import type { FlowNode } from "./types";
 
@@ -25,9 +27,9 @@ export const CustomOperationNode = (p: P) => <NodeShell {...p} glyph="✱" varia
 /** Known categories without a dedicated component (Pooling, Dropout, Loss, ...). */
 export const OperationNode = (p: P) => <NodeShell {...p} glyph="○" accent="border-stone-500" />;
 
-/** A node with children, drawn as a frame around them. */
+/** An expanded node with children, drawn as a frame around them. */
 export function ContainerNode({ data, selected }: P) {
-  const { node, limitationCount, childCount } = data;
+  const { node, limitationCount, childCount, insideCount } = data;
   return (
     <div
       className={`h-full w-full rounded-lg border-2 border-dashed border-stone-500 bg-stone-50/70 ${
@@ -42,7 +44,7 @@ export function ContainerNode({ data, selected }: P) {
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-stone-900">
             <span aria-hidden="true">▣ </span>
-            {node.name}
+            {displayName(node)}
           </div>
           <div className="truncate text-[11px] text-stone-700">
             {node.category} · {childCount} child{childCount === 1 ? "" : "ren"}
@@ -53,6 +55,7 @@ export function ContainerNode({ data, selected }: P) {
           {limitationCount > 0 ? (
             <span className="rounded border border-amber-600 bg-amber-50 px-1 text-[10px] font-semibold">⚠ {limitationCount}</span>
           ) : null}
+          <ToggleButton id={node.id} name={displayName(node)} expanded hidden={insideCount} />
         </span>
       </div>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
