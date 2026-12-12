@@ -182,6 +182,6 @@ def test_every_discovery_has_static_provenance_with_source(report):
 
 def test_capabilities_are_honest():
     caps = PyTorchAdapter(NOW).capabilities()
-    assert caps.detect and caps.discover
-    assert not (caps.inspect or caps.trace or caps.runtime_instrumentation or caps.gradients)
+    assert caps.detect and caps.discover and caps.inspect and caps.trace
+    assert not (caps.runtime_instrumentation or caps.gradients)
     assert caps.known_limitations

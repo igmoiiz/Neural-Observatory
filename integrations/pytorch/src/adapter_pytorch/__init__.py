@@ -1,6 +1,7 @@
-"""PyTorch framework adapter (static detection and discovery only)."""
+"""PyTorch framework adapter: static discovery, plus inspection in the runtime agent."""
 
 from datetime import UTC, datetime
+from pathlib import Path
 
 from adapter_pytorch.static import ADAPTER, ADAPTER_VERSION, StaticDiscoverer
 from adapter_sdk import (
@@ -10,6 +11,9 @@ from adapter_sdk import (
     FrameworkDetection,
     ProjectSnapshot,
 )
+
+CAPTURE_SCRIPT = Path(__file__).with_name("capture_script.py")
+"""Runs in the target interpreter by file path. Importing this package never imports torch."""
 
 TORCH_DISTRIBUTIONS = frozenset({"torch", "pytorch-lightning", "lightning", "torchvision"})
 
@@ -25,13 +29,15 @@ class PyTorchAdapter:
             adapter_version=ADAPTER_VERSION,
             detect=True,
             discover=True,
-            inspect=False,
-            trace=False,
+            inspect=True,
+            trace=True,
             runtime_instrumentation=False,
             gradients=False,
             known_limitations=[
-                "Static only: no shapes, parameter counts or traced edges until structural"
-                " inspection (phase 6) runs in the approved runtime agent.",
+                "Shapes, parameter counts and data flow need an approved inspection run; a scan"
+                " alone reports static findings only.",
+                "Inspection captures one path in eval mode for one set of example input shapes."
+                " Value-dependent control flow cannot be traced; the module tree is kept.",
                 "Model classes are found by base-class resolution; dynamically created classes"
                 " and bases imported from unresolvable third-party packages are missed.",
                 "Training/inference script classification is heuristic.",
@@ -68,4 +74,4 @@ class PyTorchAdapter:
         return StaticDiscoverer(snapshot, self._now or datetime.now(UTC)).discover()
 
 
-__all__ = ["PyTorchAdapter"]
+__all__ = ["CAPTURE_SCRIPT", "PyTorchAdapter"]

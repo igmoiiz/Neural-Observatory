@@ -450,7 +450,7 @@ Runtime (W2, implemented):
 Runs:
 
 - `POST /runs`
-- `GET /runs/{id}`
+- `GET /runs/{id}`: includes `graph_record_id` after a successful inspection run
 - `POST /runs/{id}/start`
 - `POST /runs/{id}/stop`
 - `GET /runs/{id}/events`

@@ -166,7 +166,7 @@ Required test categories:
 - Performance benchmarks.
 - Security tests (the required cases are listed in Security.md §17).
 
-Initial golden fixtures:
+Golden model sources live in `tests/fixtures/`. Initial golden fixtures:
 
 - MLP / XOR classifier.
 - CNN.

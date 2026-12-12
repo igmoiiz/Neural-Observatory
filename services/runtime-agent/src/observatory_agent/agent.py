@@ -13,12 +13,13 @@ timestamps). stdout/stderr are left for project code and are only logged.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import platform
 import sys
 from importlib import metadata
 
-AGENT_VERSION = "0.1.0"
+AGENT_VERSION = "0.2.0"
 PROBED_DISTRIBUTIONS = (
     "torch",
     "transformers",
@@ -62,17 +63,35 @@ def probe_environment() -> dict:
     }
 
 
-TASKS = {"environment_probe": lambda channel: channel.send("environment", probe_environment())}
+TASKS = ("environment_probe", "structural_inspection")
+
+
+def structural_inspection(args: argparse.Namespace) -> None:
+    """Run the adapter's capture script. This imports and runs project code."""
+    spec = importlib.util.spec_from_file_location("observatory_capture", args.capture_script)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("capture script could not be loaded")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.run(json.loads(args.recipe), args.capture_file)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="observatory-agent")
-    parser.add_argument("--task", required=True, choices=sorted(TASKS))
+    parser.add_argument("--task", required=True, choices=TASKS)
     parser.add_argument("--events-file", required=True)
+    parser.add_argument("--capture-script")
+    parser.add_argument("--capture-file")
+    parser.add_argument("--recipe")
     args = parser.parse_args(argv)
+    inspecting = args.task == "structural_inspection"
+    if inspecting and not (args.capture_script and args.capture_file and args.recipe):
+        parser.error("structural_inspection needs --capture-script, --capture-file and --recipe")
     channel = Channel(args.events_file)
     try:
-        TASKS[args.task](channel)
+        channel.send("environment", probe_environment())
+        if inspecting:
+            structural_inspection(args)
     finally:
         channel.close()
     return 0

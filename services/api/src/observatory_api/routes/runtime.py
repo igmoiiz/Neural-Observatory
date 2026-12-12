@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from observatory_api.deps import get_session
 from observatory_api.errors import ApiError, not_found
+from observatory_api.jobs import latest_report
 from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun, Project
 from observatory_api.runtime.capabilities import IsolationCapabilities
 from observatory_api.runtime.config import (
@@ -58,6 +59,8 @@ class RunOut(BaseModel):
     isolation: dict[str, Any] | None
     stdout_tail: str | None
     stderr_tail: str | None
+    graph_record_id: str | None
+    """Set when an inspection run stored a graph; read it with GET /graphs/{id}."""
 
 
 class EventsPage(BaseModel):
@@ -83,7 +86,13 @@ def _project(session: Session, project_id: str) -> Project:
 def _disclose(request: Request, session: Session, project_id: str, body: ExecutionRequest):
     project = _project(session, project_id)
     try:
-        config = resolve_config(body, project.id, project.root_path, _capabilities(request))
+        config = resolve_config(
+            body,
+            project.id,
+            project.root_path,
+            _capabilities(request),
+            latest_report(session, project_id) if body.inspection is not None else None,
+        )
     except ConfigError as exc:
         raise ApiError(422, exc.code, str(exc)) from exc
     except OSError as exc:

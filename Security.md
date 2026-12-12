@@ -102,6 +102,11 @@ Before runtime analysis, show:
   - another run is active.
 - Interpreter discovery reads `pyvenv.cfg` as text, because starting an interpreter already executes its site initialisation.
 - The agent's output is untrusted. The supervisor validates it and stamps every event envelope itself.
+- Structural inspection (W3, ADR 0008) imports and runs project code, and the approval says so:
+  - only classes found by the latest scan can be built, with JSON arguments that are resolved and shown before approval;
+  - config files must be regular, non-sensitive files inside the project;
+  - the capture file is size-limited, validated and normalized on the server;
+  - checkpoints are not loaded, tensor values are not recorded, and CUDA devices are hidden from the run.
 
 Require explicit approval for each new execution configuration.
 Connecting a repository is not approval. Provide stop and cancel controls,

@@ -120,5 +120,17 @@ class ScanRunner:
         self._executor.shutdown(wait=False, cancel_futures=True)
 
 
+def latest_report(session: Session, project_id: str) -> DiscoveryReport | None:
+    """Report of the project's most recent successful scan."""
+    record = session.scalars(
+        select(ScanReportRecord)
+        .join(AnalysisJob, AnalysisJob.id == ScanReportRecord.job_id)
+        .where(AnalysisJob.project_id == project_id, AnalysisJob.kind == SCAN)
+        .order_by(AnalysisJob.created_at.desc(), AnalysisJob.id.desc())
+        .limit(1)
+    ).first()
+    return None if record is None else load_report(record)
+
+
 def load_report(record: ScanReportRecord) -> DiscoveryReport:
     return DiscoveryReport.model_validate_json(zlib.decompress(record.payload))

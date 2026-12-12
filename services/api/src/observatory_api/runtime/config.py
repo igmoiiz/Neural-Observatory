@@ -9,16 +9,25 @@ import hashlib
 import json
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from adapter_pytorch import CAPTURE_SCRIPT
 from observatory_agent import AGENT_SCRIPT
 from observatory_api.runtime.capabilities import Enforcement, IsolationCapabilities
+from observatory_api.runtime.inspection import (
+    InspectionTarget,
+    Recipe,
+    RecipeError,
+    build_recipe,
+)
+from observatory_scanner import DiscoveryReport
 
 
 class Task(StrEnum):
     ENVIRONMENT_PROBE = "environment_probe"
+    STRUCTURAL_INSPECTION = "structural_inspection"
 
 
 class NetworkPolicy(StrEnum):
@@ -32,6 +41,13 @@ TASK_DESCRIPTIONS = {
         " version and installed ML framework versions from package metadata. Project modules are"
         " not imported. Starting the interpreter runs its site initialisation (.pth files,"
         " sitecustomize), which can execute code installed in that environment."
+    ),
+    Task.STRUCTURAL_INSPECTION: (
+        "IMPORT AND RUN PROJECT CODE: start the selected interpreter, import the module that"
+        " defines the model (running all top-level code in it and everything it imports),"
+        " construct the model with the arguments shown, then run one forward pass on all-zero"
+        " example inputs and trace it with torch.export (FX as fallback). Checkpoints are not"
+        " loaded by Neural Observatory and tensor values are not recorded."
     ),
 }
 
@@ -49,6 +65,8 @@ class ExecutionRequest(BaseModel):
     max_processes: Annotated[int, Field(ge=4, le=256)] = 16
     """At least 4: Windows venv launchers start the base interpreter as a child."""
     network: NetworkPolicy = NetworkPolicy.BLOCKED
+    inspection: InspectionTarget | None = None
+    """Required for, and only allowed with, ``structural_inspection``."""
 
     @field_validator("working_dir")
     @classmethod
@@ -57,6 +75,12 @@ class ExecutionRequest(BaseModel):
         if path.is_absolute() or ".." in path.parts or (value[1:2] == ":"):
             raise ValueError("working_dir must be relative to the project root")
         return path.as_posix()
+
+    @model_validator(mode="after")
+    def _inspection_matches_task(self) -> Self:
+        if (self.task is Task.STRUCTURAL_INSPECTION) != (self.inspection is not None):
+            raise ValueError("structural_inspection needs 'inspection'; other tasks forbid it")
+        return self
 
 
 class ExecutionConfig(BaseModel):
@@ -76,9 +100,14 @@ class ExecutionConfig(BaseModel):
     max_processes: int
     network: NetworkPolicy
     isolation: IsolationCapabilities
+    recipe: Recipe | None = None
 
     def config_hash(self) -> str:
-        canonical = json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+        data = self.model_dump(mode="json")
+        if self.recipe is None:
+            # Approvals stored before recipes existed must keep their hash.
+            del data["recipe"]
+        canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -110,6 +139,7 @@ def resolve_config(
     project_id: str,
     project_root: str,
     isolation: IsolationCapabilities,
+    report: DiscoveryReport | None = None,
 ) -> ExecutionConfig:
     root = Path(project_root).resolve(strict=True)
     interpreter_path = Path(request.interpreter)
@@ -146,6 +176,16 @@ def resolve_config(
         "--events-file",
         "{events_file}",
     ]
+    recipe = None
+    if request.inspection is not None:
+        if report is None:
+            raise ConfigError("scan_required", "scan the project before inspecting a model")
+        try:
+            recipe = build_recipe(request.inspection, root, working, report)
+        except RecipeError as exc:
+            raise ConfigError(exc.code, str(exc)) from exc
+        command += ["--capture-script", str(CAPTURE_SCRIPT), "--capture-file", "{capture_file}"]
+        command += ["--recipe", recipe.model_dump_json()]
     return ExecutionConfig(
         project_id=project_id,
         project_root=str(root),
@@ -158,6 +198,7 @@ def resolve_config(
         max_processes=request.max_processes,
         network=request.network,
         isolation=isolation,
+        recipe=recipe,
     )
 
 
@@ -171,16 +212,32 @@ def build_disclosure(config: ExecutionConfig, env_names: list[str]) -> Disclosur
     for name, value in config.isolation.model_dump().items():
         if value == Enforcement.NOT_ENFORCED:
             warnings.append(f"Not enforced on this machine: {name.replace('_', ' ')}.")
+    files = (
+        "The interpreter can read and write anything your user account can. The agent"
+        " itself reads only installed package metadata and writes to a temporary run folder."
+    )
+    telemetry = (
+        "Interpreter path, Python version and installed framework versions. Bounded stdout"
+        " and stderr tails are kept with the run."
+    )
+    if config.recipe is not None:
+        warnings.insert(1, "This run imports and executes the project's own code.")
+        files += f" Project modules are imported from {config.recipe.import_root}."
+        for source in config.recipe.config_sources:
+            key = f" (key {source.key!r})" if source.key else ""
+            files += f" Constructor arguments were read from {source.file}{key}."
+        telemetry += (
+            " Module names, classes and scalar settings, parameter and buffer names, shapes and"
+            " dtypes, traced operations with their scalar arguments, and source line numbers."
+            " No tensor values."
+        )
     return Disclosure(
         config=config,
         config_hash=config.config_hash(),
         task_description=TASK_DESCRIPTIONS[config.task],
         command_line=" ".join(config.command),
         environment_variables=env_names,
-        files_accessed=(
-            "The interpreter can read and write anything your user account can. The agent"
-            " itself reads only installed package metadata and writes to a temporary run folder."
-        ),
+        files_accessed=files,
         network=config.network.value,
         limits={
             "timeout": f"{config.timeout_seconds} s",
@@ -192,12 +249,9 @@ def build_disclosure(config: ExecutionConfig, env_names: list[str]) -> Disclosur
                 if config.isolation.process_count_limit == Enforcement.ENFORCED
                 else " (not enforced)"
             ),
-            "gpu": "not requested",
+            "gpu": "hidden from CUDA (CUDA_VISIBLE_DEVICES=-1)",
         },
-        telemetry_collected=(
-            "Interpreter path, Python version and installed framework versions. Bounded stdout"
-            " and stderr tails are kept with the run."
-        ),
+        telemetry_collected=telemetry,
         isolation_summary=config.isolation.summary,
         warnings=warnings,
     )

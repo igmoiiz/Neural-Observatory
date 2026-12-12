@@ -4,6 +4,14 @@
 
 ### Added
 
+- W3, structural inspection of PyTorch models (ADR 0008):
+  - `structural_inspection` task: builds a discovered class from a declarative, approved recipe, on the `meta` device by default.
+  - Capture of the module tree, parameters and buffers, module input and output shapes, and data flow from `torch.export` with FX as a fallback.
+  - Server-side normalization to NO-IR with separate `structural`, `traced`, `runtime` and `inferred` evidence, residual-connection detection and explicit limitations.
+  - Runs link to the graph they produced (`graph_record_id`, migration `0004`); `trace.completed` and `trace.failed` events.
+  - Golden fixtures: MLP, residual CNN, small transformer and a dynamic-control-flow model. CI `inspection` job with CPU-only torch.
+  - CUDA devices are hidden from approved runs.
+
 - W2, run approval and isolation baseline (ADR 0001):
   - `services/runtime-agent`: a stdlib-only agent, launched by file path with `python -I`, that reports the environment from package metadata.
   - Isolation capability probe and full approval disclosure, with immutable hashed approvals bound to the disclosed isolation.

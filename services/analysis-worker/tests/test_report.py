@@ -90,4 +90,4 @@ def test_report_round_trips_and_is_deterministic(tmp_path):
     second = analyze_project(tmp_path, [PyTorchAdapter(NOW)], now=NOW)
     assert first == second
     assert DiscoveryReport.model_validate_json(first.model_dump_json()) == first
-    assert first.adapters[0].inspect is False
+    assert first.executed_code is False

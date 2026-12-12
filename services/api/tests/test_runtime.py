@@ -4,6 +4,7 @@ Every isolation claim in IsolationCapabilities is checked against real process
 behaviour on the machine running the tests (Windows locally, Linux in CI).
 """
 
+import hashlib
 import json
 import os
 import socket
@@ -171,6 +172,18 @@ def test_environment_probe_end_to_end(app, client, project):
     assert events[0]["payload"]["approval_id"] == approval.json()["id"]
     replay = client.get(f"{BASE}/runs/{run['id']}/events", params={"after": 0}).json()
     assert [e["sequence"] for e in replay["items"]] == [1]
+
+
+def test_hash_of_approvals_without_a_recipe_is_unchanged(app, project):
+    """Approvals stored before recipes existed have no such key and must still verify."""
+    approval_id = approve_command(app, project, [sys.executable, "-c", "pass"])
+    with app.state.sessionmaker() as session:
+        record = session.get(ExecutionApproval, approval_id)
+        old = json.loads(record.config)
+        del old["recipe"]
+        assert ExecutionConfig.model_validate(old).config_hash() == record.config_hash
+        canonical = json.dumps(old, sort_keys=True, separators=(",", ":"))
+        assert hashlib.sha256(canonical.encode()).hexdigest() == record.config_hash
 
 
 def test_tampered_approval_refused(app, client, project):
