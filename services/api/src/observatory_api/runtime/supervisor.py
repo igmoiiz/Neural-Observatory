@@ -1,0 +1,424 @@
+"""Run supervisor: launches an approved configuration with limits and owns its events.
+
+- One run at a time (ADR 0007 efficiency rule; keeps resource use predictable).
+- The child gets a scrubbed environment and a private temp folder that is removed after.
+- stdout/stderr are drained continuously into bounded tails (project output, untrusted).
+- The agent writes ``{"type", "payload"}`` lines to a dedicated events file. The
+  supervisor validates them and stamps every event envelope itself.
+- ``run.stopped`` is always synthesized by the supervisor (completed/failed/timeout/...).
+"""
+
+import contextlib
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from pydantic import ValidationError
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from event_schema import (
+    EnvironmentInfo,
+    RunStarted,
+    RunStartedPayload,
+    RunStopped,
+    RunStoppedPayload,
+    StopReason,
+)
+from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun
+from observatory_api.runtime.capabilities import IsolationCapabilities
+from observatory_api.runtime.config import ExecutionConfig, NetworkPolicy
+
+log = logging.getLogger("observatory_api.runtime")
+
+TAIL_BYTES = 64 * 1024
+MAX_OUTPUT_BYTES = 32 * 1024 * 1024
+MAX_EVENTS_BYTES = 16 * 1024 * 1024
+MAX_EVENT_LINE_BYTES = 64 * 1024
+MAX_PROTOCOL_ERRORS = 20
+POLL_SECONDS = 0.05
+ACTIVE_RUN_STATES = ("starting", "running")
+POSIX_LAUNCHER = Path(__file__).with_name("posix_launcher.py")
+ISOLATION_FAILED_EXIT = 126
+
+_WINDOWS_ENV_KEEP = (
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+    "OS",
+)
+
+
+class RunError(Exception):
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+def scrubbed_environment(interpreter: str, run_dir: Path) -> dict[str, str]:
+    """Allowlisted environment: no inherited secrets, tokens or PYTHON* variables."""
+    home = run_dir / "home"
+    tmp = run_dir / "tmp"
+    home.mkdir(exist_ok=True)
+    tmp.mkdir(exist_ok=True)
+    interp_dir = str(Path(interpreter).parent)
+    env = {
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONNOUSERSITE": "1",
+        "HOME": str(home),
+        "TMPDIR": str(tmp),
+        "TEMP": str(tmp),
+        "TMP": str(tmp),
+    }
+    if sys.platform == "win32":
+        for key in _WINDOWS_ENV_KEEP:
+            if key in os.environ:
+                env[key] = os.environ[key]
+        system32 = str(Path(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32"))
+        env["PATH"] = os.pathsep.join([interp_dir, system32])
+        env["USERPROFILE"] = str(home)
+        env["APPDATA"] = str(home / "AppData" / "Roaming")
+        env["LOCALAPPDATA"] = str(home / "AppData" / "Local")
+    else:
+        env["PATH"] = os.pathsep.join([interp_dir, "/usr/bin", "/bin"])
+        env["LANG"] = "C.UTF-8"
+    return env
+
+
+@dataclass
+class _Tail:
+    data: bytearray = field(default_factory=bytearray)
+    total: int = 0
+
+    def add(self, chunk: bytes) -> None:
+        self.total += len(chunk)
+        self.data += chunk
+        if len(self.data) > TAIL_BYTES:
+            del self.data[: len(self.data) - TAIL_BYTES]
+
+    def text(self) -> str:
+        return self.data.decode("utf-8", errors="replace")
+
+
+def _drain(stream, tail: _Tail) -> None:
+    for chunk in iter(lambda: stream.read(8192), b""):
+        tail.add(chunk)
+
+
+class _Process:
+    """Platform wrapper: start with limits, kill the whole tree, release resources."""
+
+    def __init__(self, config: ExecutionConfig, argv: list[str], env: dict[str, str]) -> None:
+        self.job = None
+        common = dict(
+            cwd=config.working_dir,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        if sys.platform == "win32":
+            from observatory_api.runtime import win_job
+
+            self.job = win_job.JobObject(config.memory_mb * 1024 * 1024, config.max_processes)
+            flags = win_job.CREATE_SUSPENDED | win_job.CREATE_NEW_PROCESS_GROUP
+            flags |= win_job.CREATE_NO_WINDOW
+            try:
+                self.proc = subprocess.Popen(argv, creationflags=flags, **common)
+                self.job.assign_and_resume(int(self.proc._handle))  # type: ignore[attr-defined]
+            except BaseException:
+                self.job.terminate()
+                self.job.close()
+                raise
+        else:
+            limits = {
+                "block_network": config.network is NetworkPolicy.BLOCKED,
+                "cpu_seconds": config.timeout_seconds + 5,
+            }
+            launcher = [sys.executable, "-I", str(POSIX_LAUNCHER), json.dumps(limits), "--"]
+            self.proc = subprocess.Popen(launcher + argv, start_new_session=True, **common)
+
+    def kill_tree(self) -> None:
+        if self.job is not None:
+            self.job.terminate()
+        else:
+            import signal
+
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(self.proc.pid, signal.SIGKILL)
+
+    def close(self) -> None:
+        self.kill_tree()
+        if self.job is not None:
+            self.job.close()
+
+
+class RunSupervisor:
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        capabilities: Callable[[], IsolationCapabilities],
+    ) -> None:
+        self._factory = factory
+        self._capabilities = capabilities
+        self._lock = threading.Lock()
+        self._active: dict[str, threading.Event] = {}
+        self._threads: dict[str, threading.Thread] = {}
+
+    # ----------------------------------------------------------------- lifecycle
+
+    def recover_interrupted(self) -> int:
+        """Mark runs left active by a previous process as failed. Never kills by stored PID."""
+        with self._factory() as session:
+            result = session.execute(
+                update(ExecutionRun)
+                .where(ExecutionRun.status.in_(ACTIVE_RUN_STATES))
+                .values(
+                    status="failed",
+                    finished_at=datetime.now(UTC),
+                    error_code="interrupted",
+                    error_message="the server stopped while the run was active; its process"
+                    " tree was killed with the server's job/session if still alive",
+                )
+            )
+            session.commit()
+            return result.rowcount or 0
+
+    def start(self, session: Session, run: ExecutionRun) -> None:
+        if run.status != "created":
+            raise RunError(409, "run_not_startable", f"run is {run.status}")
+        approval = session.get(ExecutionApproval, run.approval_id)
+        if approval is None:
+            raise RunError(409, "approval_missing", "the run's approval no longer exists")
+        config = ExecutionConfig.model_validate_json(approval.config)
+        if config.config_hash() != approval.config_hash:
+            raise RunError(409, "approval_tampered", "approval does not match its hash")
+        current = self._capabilities()
+        if not current.at_least(config.isolation):
+            raise RunError(
+                409,
+                "isolation_weaker_than_approved",
+                "this machine cannot currently enforce the isolation that was approved",
+            )
+        with self._lock:
+            active = session.scalars(
+                select(ExecutionRun.id).where(ExecutionRun.status.in_(ACTIVE_RUN_STATES))
+            ).first()
+            if active is not None or self._active:
+                raise RunError(409, "run_already_active", "another run is active; stop it first")
+            run.status = "starting"
+            run.started_at = datetime.now(UTC)
+            run.isolation = current.model_dump_json()
+            session.commit()
+            stop = threading.Event()
+            self._active[run.id] = stop
+            thread = threading.Thread(
+                target=self._execute,
+                args=(run.id, config, approval.id, stop),
+                name=f"run-{run.id[:8]}",
+                daemon=True,
+            )
+            self._threads[run.id] = thread
+            thread.start()
+
+    def stop(self, run_id: str) -> bool:
+        with self._lock:
+            flag = self._active.get(run_id)
+        if flag is None:
+            return False
+        flag.set()
+        return True
+
+    def is_active(self, run_id: str) -> bool:
+        with self._lock:
+            return run_id in self._active
+
+    def wait(self, run_id: str, timeout: float = 60.0) -> None:
+        thread = self._threads.get(run_id)
+        if thread is not None:
+            thread.join(timeout)
+
+    def shutdown(self) -> None:
+        with self._lock:
+            flags = list(self._active.values())
+        for flag in flags:
+            flag.set()
+        for thread in list(self._threads.values()):
+            thread.join(10)
+
+    # ----------------------------------------------------------------- execution
+
+    def _execute(
+        self, run_id: str, config: ExecutionConfig, approval_id: str, stop: threading.Event
+    ) -> None:
+        run_dir = Path(tempfile.mkdtemp(prefix="no-run-"))
+        events_file = run_dir / "events.jsonl"
+        events_file.touch()
+        argv = [part.replace("{events_file}", str(events_file)) for part in config.command]
+        sequence = 0
+        stamped: list[tuple[int, str, str, datetime]] = []
+        stdout, stderr = _Tail(), _Tail()
+        protocol_errors: list[str] = []
+        reason, error_code, exit_code = StopReason.COMPLETED, None, None
+
+        def emit(event) -> None:
+            nonlocal sequence
+            stamped.append((event.sequence, str(event.event_id), event.type, event.timestamp))
+            with self._factory() as s:
+                s.add(
+                    ExecutionEvent(
+                        run_id=run_id,
+                        sequence=event.sequence,
+                        event_id=str(event.event_id),
+                        type=event.type,
+                        timestamp=event.timestamp,
+                        payload=event.model_dump_json(),
+                    )
+                )
+                s.commit()
+            sequence += 1
+
+        def envelope() -> dict:
+            return dict(
+                event_id=uuid4(),
+                run_id=UUID(run_id),
+                project_id=config.project_id,
+                sequence=sequence,
+                timestamp=datetime.now(UTC),
+            )
+
+        def handle_message(line: bytes) -> None:
+            if len(line) > MAX_EVENT_LINE_BYTES:
+                protocol_errors.append("oversized message")
+                return
+            try:
+                message = json.loads(line)
+                if not isinstance(message, dict) or message.get("type") != "environment":
+                    raise ValueError(f"unsupported message type {message.get('type')!r}")
+                payload = message.get("payload") or {}
+                environment = EnvironmentInfo(
+                    interpreter=str(payload["interpreter"]),
+                    python_version=str(payload["python_version"]),
+                    frameworks={str(k): str(v) for k, v in dict(payload["frameworks"]).items()},
+                )
+                emit(
+                    RunStarted(
+                        **envelope(),
+                        payload=RunStartedPayload(
+                            approval_id=approval_id,
+                            command=argv,
+                            working_dir=config.working_dir,
+                            environment=environment,
+                        ),
+                    )
+                )
+            except (ValueError, KeyError, TypeError, ValidationError) as exc:
+                protocol_errors.append(f"{type(exc).__name__}: {str(exc)[:200]}")
+
+        proc = None
+        try:
+            env = scrubbed_environment(config.interpreter, run_dir)
+            proc = _Process(config, argv, env)
+            self._set(run_id, status="running")
+            drains = [
+                threading.Thread(target=_drain, args=(proc.proc.stdout, stdout), daemon=True),
+                threading.Thread(target=_drain, args=(proc.proc.stderr, stderr), daemon=True),
+            ]
+            for t in drains:
+                t.start()
+            deadline = time.monotonic() + config.timeout_seconds
+            offset, pending, events_bytes = 0, b"", 0
+            while True:
+                exited = proc.proc.poll() is not None
+                with events_file.open("rb") as fh:
+                    fh.seek(offset)
+                    chunk = fh.read(MAX_EVENTS_BYTES)
+                offset += len(chunk)
+                events_bytes += len(chunk)
+                pending += chunk
+                *lines, pending = pending.split(b"\n")
+                for line in lines:
+                    if line.strip():
+                        handle_message(line)
+                if (
+                    events_bytes > MAX_EVENTS_BYTES
+                    or stdout.total + stderr.total > MAX_OUTPUT_BYTES
+                ):
+                    reason, error_code = StopReason.RESOURCE_LIMIT, "output_limit"
+                elif len(protocol_errors) > MAX_PROTOCOL_ERRORS:
+                    reason, error_code = StopReason.FAILED, "protocol_violation"
+                elif stop.is_set():
+                    reason = StopReason.CANCELLED
+                elif time.monotonic() > deadline:
+                    reason, error_code = StopReason.TIMEOUT, "timeout"
+                elif not exited:
+                    time.sleep(POLL_SECONDS)
+                    continue
+                break
+            proc.kill_tree()
+            exit_code = proc.proc.wait(timeout=30)
+            for t in drains:
+                t.join(5)
+            if reason is StopReason.COMPLETED and exit_code != 0:
+                reason = StopReason.FAILED
+                error_code = (
+                    "isolation_setup_failed"
+                    if exit_code == ISOLATION_FAILED_EXIT and sys.platform != "win32"
+                    else "nonzero_exit"
+                )
+        except Exception as exc:
+            log.exception("run %s failed to execute", run_id)
+            reason, error_code = StopReason.FAILED, f"launch_failed:{type(exc).__name__}"
+        finally:
+            if proc is not None:
+                proc.close()
+            message = "; ".join(protocol_errors[:5]) or None
+            try:
+                emit(
+                    RunStopped(
+                        **envelope(),
+                        payload=RunStoppedPayload(
+                            reason=reason, exit_code=exit_code, message=message
+                        ),
+                    )
+                )
+            finally:
+                status = {
+                    StopReason.COMPLETED: "succeeded",
+                    StopReason.CANCELLED: "cancelled",
+                    StopReason.TIMEOUT: "timeout",
+                }.get(reason, "failed")
+                self._set(
+                    run_id,
+                    status=status,
+                    finished_at=datetime.now(UTC),
+                    exit_code=exit_code,
+                    stop_reason=reason.value,
+                    error_code=error_code,
+                    error_message=message,
+                    stdout_tail=stdout.text(),
+                    stderr_tail=stderr.text(),
+                )
+                shutil.rmtree(run_dir, ignore_errors=True)
+                with self._lock:
+                    self._active.pop(run_id, None)
+
+    def _set(self, run_id: str, **values) -> None:
+        with self._factory() as session:
+            session.execute(update(ExecutionRun).where(ExecutionRun.id == run_id).values(**values))
+            session.commit()

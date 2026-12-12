@@ -21,6 +21,11 @@ class Settings:
     port: int = DEFAULT_PORT
     allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")
     """Accepted ``Host`` headers; guards the loopback API against DNS rebinding."""
+    allowed_origins: tuple[str, ...] = (
+        "http://127.0.0.1:3000",
+        "http://localhost:3000",
+    )
+    """Browser origins allowed to send state-changing requests (the local web UI)."""
 
     @classmethod
     def from_env(cls) -> "Settings":

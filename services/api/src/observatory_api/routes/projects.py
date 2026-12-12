@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from observatory_api.deps import get_session
 from observatory_api.errors import ApiError, not_found
-from observatory_api.orm import GraphRecord, Project
+from observatory_api.orm import ExecutionRun, GraphRecord, Project
 from observatory_api.pagination import DEFAULT_LIMIT, Cursor, Limit, Page, encode_cursor, paginate
+from observatory_api.runtime.supervisor import ACTIVE_RUN_STATES
 
 router = APIRouter(tags=["projects"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -100,7 +101,15 @@ def get_project(project_id: str, session: SessionDep) -> Project:
 
 @router.delete("/projects/{project_id}", status_code=204)
 def delete_project(project_id: str, session: SessionDep) -> Response:
-    session.delete(_get_project(session, project_id))
+    project = _get_project(session, project_id)
+    active = session.scalars(
+        select(ExecutionRun.id).where(
+            ExecutionRun.project_id == project_id, ExecutionRun.status.in_(ACTIVE_RUN_STATES)
+        )
+    ).first()
+    if active is not None:
+        raise ApiError(409, "run_active", "stop the project's active run before deleting it")
+    session.delete(project)
     session.commit()
     return Response(status_code=204)
 

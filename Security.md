@@ -92,6 +92,17 @@ Before runtime analysis, show:
 - The data and telemetry that will be collected.
 - The isolation level actually in effect, and its known gaps.
 
+**Implementation (W2):**
+
+- Clients choose a task from a fixed list. The server builds the command line.
+- An approval stores the exact configuration, its SHA-256 hash, and the isolation that was disclosed when it was approved.
+- A run refuses to start if:
+  - the stored configuration no longer matches its hash;
+  - the machine now enforces less isolation than was approved;
+  - another run is active.
+- Interpreter discovery reads `pyvenv.cfg` as text, because starting an interpreter already executes its site initialisation.
+- The agent's output is untrusted. The supervisor validates it and stamps every event envelope itself.
+
 Require explicit approval for each new execution configuration.
 Connecting a repository is not approval. Provide stop and cancel controls,
 and terminate child processes.
@@ -229,6 +240,8 @@ Treat repository content as untrusted data:
 - Validate WebSocket origin and authorization.
 - Bind streams to authorized projects and runs.
 - Do not treat unguessable IDs as authorization.
+- Refuse cross-site state-changing requests to the loopback API. A request that is not GET, HEAD or OPTIONS must carry no `Origin` header or an allowlisted one. Any request body must be `application/json`. This blocks `text/plain` form posts that browsers send cross-site without a preflight check.
+- The web server also refuses any `Host` other than `127.0.0.1` or `localhost`. Its `/api/v1` rewrite replaces `Host`, so without this check a DNS-rebinding page could read the API through the web port.
 - Include event IDs and sequence numbers.
 - Reject malformed or oversized messages.
 - Prevent cross-project graph, artifact and trace access.

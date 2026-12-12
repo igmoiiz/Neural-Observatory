@@ -90,3 +90,41 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _unhandled(request: Request, exc: Exception):
         log.exception("unhandled error (request_id=%s)", _request_id(request))
         return error_response(request, 500, "internal_error", "Internal server error")
+
+
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+class OriginGuardMiddleware:
+    """Blocks cross-site state-changing requests to the loopback API (Security.md §13).
+
+    A web page can make the user's browser POST to 127.0.0.1; the Host allowlist does
+    not stop that and unguessable IDs are not authorization. Non-safe requests must
+    carry no Origin (non-browser clients) or an allowlisted one, and any body must be
+    ``application/json`` (blocks CORS-simple ``text/plain`` form posts).
+    """
+
+    def __init__(self, app: ASGIApp, allowed_origins: tuple[str, ...]) -> None:
+        self.app = app
+        self.allowed = frozenset(allowed_origins)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in SAFE_METHODS:
+            headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
+            origin = headers.get("origin")
+            content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+            has_body = headers.get("content-length", "0") not in ("", "0") or (
+                "transfer-encoding" in headers
+            )
+            problem = None
+            if origin is not None and origin not in self.allowed:
+                problem = ("origin_not_allowed", "cross-origin request refused")
+            elif has_body and content_type != "application/json":
+                problem = ("unsupported_media_type", "request bodies must be application/json")
+            if problem is not None:
+                request = Request(scope)
+                status = 403 if problem[0] == "origin_not_allowed" else 415
+                response = error_response(request, status, *problem)
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

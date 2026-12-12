@@ -10,6 +10,7 @@ dependencies = [
     "adapter-sdk",
     "adapter-pytorch",
     "observatory-scanner",
+    "observatory-agent",
     "observatory-api",
 ]
 
@@ -31,6 +32,7 @@ observatory-api = { workspace = true }
 adapter-sdk = { workspace = true }
 adapter-pytorch = { workspace = true }
 observatory-scanner = { workspace = true }
+observatory-agent = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -46,6 +48,7 @@ known-first-party = [
     "adapter_sdk",
     "adapter_pytorch",
     "observatory_scanner",
+    "observatory_agent",
     "observatory_api",
 ]
 

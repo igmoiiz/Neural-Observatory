@@ -9,6 +9,7 @@ members = [
     "event-schema",
     "neural-observatory",
     "no-ir",
+    "observatory-agent",
     "observatory-api",
     "observatory-scanner",
 ]
@@ -247,6 +248,7 @@ dependencies = [
     { name = "adapter-sdk" },
     { name = "event-schema" },
     { name = "no-ir" },
+    { name = "observatory-agent" },
     { name = "observatory-api" },
     { name = "observatory-scanner" },
 ]
@@ -264,6 +266,7 @@ requires-dist = [
     { name = "adapter-sdk", editable = "packages/adapter-sdk" },
     { name = "event-schema", editable = "packages/event-schema" },
     { name = "no-ir", editable = "packages/no-ir" },
+    { name = "observatory-agent", editable = "services/runtime-agent" },
     { name = "observatory-api", editable = "services/api" },
     { name = "observatory-scanner", editable = "services/analysis-worker" },
 ]
@@ -287,6 +290,11 @@ dependencies = [
 requires-dist = [{ name = "pydantic", specifier = ">=2.9,<3" }]
 
 [[package]]
+name = "observatory-agent"
+version = "0.1.0"
+source = { editable = "services/runtime-agent" }
+
+[[package]]
 name = "observatory-api"
 version = "0.1.0"
 source = { editable = "services/api" }
@@ -297,6 +305,7 @@ dependencies = [
     { name = "event-schema" },
     { name = "fastapi" },
     { name = "no-ir" },
+    { name = "observatory-agent" },
     { name = "observatory-scanner" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
@@ -310,6 +319,7 @@ requires-dist = [
     { name = "event-schema", editable = "packages/event-schema" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "no-ir", editable = "packages/no-ir" },
+    { name = "observatory-agent", editable = "services/runtime-agent" },
     { name = "observatory-scanner", editable = "services/analysis-worker" },
     { name = "sqlalchemy", specifier = ">=2.0.36,<3" },
     { name = "uvicorn", specifier = ">=0.32,<1" },
