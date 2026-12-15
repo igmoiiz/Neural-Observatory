@@ -453,7 +453,9 @@ Runs:
 - `GET /runs/{id}`: includes `graph_record_id` after a successful inspection run
 - `POST /runs/{id}/start`
 - `POST /runs/{id}/stop`
-- `GET /runs/{id}/events`
+- `GET /runs/{id}/events?after=&type=`: replay and live polling (ADR 0009)
+- `GET /runs/{id}/activations?graph=`: activation summaries placed on a graph only if the run trained exactly that model
+- `GET /projects/{id}/runs`
 - `GET /runs/{id}/metrics`
 
 Graphs:

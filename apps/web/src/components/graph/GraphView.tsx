@@ -6,6 +6,8 @@ import { ancestors, expandableIds, initialExpansion, visibleGraph } from "@/lib/
 import type { Graph } from "@/lib/graph";
 import { EmptyState } from "../states";
 import { GraphCanvas } from "./GraphCanvas";
+import type { UseQueryResult } from "@tanstack/react-query";
+import type { ActivationOverlay } from "@/lib/api-types";
 import { IncompleteBanner } from "./IncompleteBanner";
 import { Inspector, type Selection } from "./Inspector";
 import { NodeList } from "./NodeList";
@@ -53,7 +55,32 @@ export function GraphHeader({ graph }: { graph: Graph }) {
   );
 }
 
-export function GraphView({ graph, recordId }: { graph: Graph; recordId?: string }) {
+export interface OverlayState {
+  runId: string;
+  query: UseQueryResult<ActivationOverlay>;
+}
+
+function OverlayBanner({ overlay }: { overlay: OverlayState }) {
+  const data = overlay.query.data;
+  const href = `/runs/${encodeURIComponent(overlay.runId)}`;
+  const text = overlay.query.isPending
+    ? "Checking whether this run trained exactly this model…"
+    : overlay.query.isError
+      ? "Could not load the run's activations."
+      : data?.matches
+        ? `Showing the latest activation summaries from the training run on ${Object.keys(data.nodes).length} modules. Select one to see them.`
+        : `The run's activations are not shown: ${data?.reason}.`;
+  return (
+    <p role="status" data-testid="overlay-banner" className="border-b border-stone-300 bg-sky-50 px-4 py-1 text-sm">
+      {text}{" "}
+      <Link className="text-blue-800 underline" href={href}>
+        Open the run
+      </Link>
+    </p>
+  );
+}
+
+export function GraphView({ graph, recordId, overlay }: { graph: Graph; recordId?: string; overlay?: OverlayState }) {
   const [selection, setSelection] = useState<Selection>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => initialExpansion(graph));
   const visible = useMemo(() => visibleGraph(graph, expanded), [graph, expanded]);
@@ -93,6 +120,7 @@ export function GraphView({ graph, recordId }: { graph: Graph; recordId?: string
     <div className="flex h-full min-h-0 flex-col">
       <GraphHeader graph={graph} />
       <IncompleteBanner graph={graph} />
+      {overlay ? <OverlayBanner overlay={overlay} /> : null}
       {graph.nodes.length === 0 ? (
         <EmptyState title="This graph has no nodes.">
           The stored graph is valid but records no nodes. Nothing is drawn rather than guessing a structure.
@@ -130,7 +158,7 @@ export function GraphView({ graph, recordId }: { graph: Graph; recordId?: string
               <GraphCanvas graph={graph} expanded={expanded} selection={selection} onSelect={select} />
             </div>
             <div className="min-h-0 border-l border-stone-300 bg-white">
-              <Inspector graph={graph} selection={selection} onSelect={select} recordId={recordId} findGroup={findGroup} />
+              <Inspector graph={graph} selection={selection} onSelect={select} recordId={recordId} findGroup={findGroup} activations={overlay?.query.data?.matches ? overlay.query.data.nodes : undefined} />
             </div>
           </div>
         </ToggleContext>

@@ -4,6 +4,15 @@
 
 ### Added
 
+- W5, training telemetry (ADR 0009):
+  - `training_run` task: runs a discovered script with its arguments and an optional clean step limit, with hooks installed and no changes to project code.
+  - Live charts of the value `.backward()` was called on, learning rate, gradient norm and step time; diverged values are shown as gaps.
+  - Activation summaries of the model's top module levels.
+  - Hook overhead, dropped messages and project files changed by the run.
+  - Activations on a graph only when the run trained exactly that model.
+  - Event schema 0.2.0 (additive): non-finite metric values, activations by module path.
+  - Supervisor: batched event writes, rate limiting, live output; migration `0005`.
+
 - W4, the MVP flow in the browser:
   - Add a local folder, scan it, pick a model, review exactly what will run, approve, run, and open the graph.
   - An approval is refused if what would run has changed since it was reviewed (`expected_hash`).

@@ -13,6 +13,7 @@ consequences and when to revisit it (see Rules.md §10).
 | [0006](0006-uv-workspace.md) | Python workspace managed with uv | Accepted |
 | [0007](0007-v1-scope-for-january-deadline.md) | v1 scope fitted to the 2027-01-31 deadline | Accepted |
 | [0008](0008-inspection-recipes-and-capture.md) | Inspection recipes, meta-device capture and server-side normalization | Proposed |
+| [0009](0009-training-telemetry.md) | Training telemetry from hooks, delivered by polling | Proposed |
 
 ## Resolved by the owner
 

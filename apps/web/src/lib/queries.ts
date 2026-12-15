@@ -1,8 +1,9 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { api, ApiRequestError } from "./api";
-import type { RunOut, ScanOut } from "./api-types";
+import type { RunEvent, RunOut, ScanOut } from "./api-types";
 import { normalizeGraph } from "./graph";
 
 export function useProjects() {
@@ -55,6 +56,61 @@ export function useRun(runId: string) {
     queryFn: () => api.getRun(runId),
     refetchInterval: (q) => (q.state.data && isActive(q.state.data) ? POLL_MS : false),
   });
+}
+
+export function useRuns(projectId: string) {
+  return useQuery({
+    queryKey: ["runs", projectId],
+    queryFn: () => api.listRuns(projectId),
+    refetchInterval: (q) => (q.state.data?.some(isActive) ? POLL_MS : false),
+  });
+}
+
+export function useOverlay(runId: string | null, graphRecordId: string) {
+  return useQuery({
+    queryKey: ["overlay", runId, graphRecordId],
+    queryFn: () => api.getOverlay(runId!, graphRecordId),
+    enabled: runId !== null,
+  });
+}
+
+/**
+ * Every event of one type, fetched incrementally with the replay cursor while the
+ * run is active, then once more after it ends so nothing written last is missed.
+ */
+export function useRunEvents(runId: string, type: string, active: boolean) {
+  const [events, setEvents] = useState<RunEvent[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    let cancelled = false;
+    let after = -1;
+    let collected: RunEvent[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pull = async () => {
+      try {
+        for (;;) {
+          const page = await api.getEvents(runId, after, type);
+          if (cancelled) return;
+          if (page.items.length > 0) {
+            after = page.items[page.items.length - 1]!.sequence;
+            collected = [...collected, ...page.items];
+            setEvents(collected);
+          }
+          if (page.next_after === null) break;
+        }
+        setError(null);
+      } catch (e) {
+        if (!cancelled) setError(e);
+      }
+      if (!cancelled && active) timer = setTimeout(pull, POLL_MS);
+    };
+    void pull();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [runId, type, active]);
+  return { events, error };
 }
 
 export function useInterpreters(projectId: string) {
