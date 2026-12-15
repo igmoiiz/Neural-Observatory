@@ -203,7 +203,7 @@ export function RunPage({ runId }: { runId: string }) {
 
       <h2 className="mt-6 text-base font-semibold">Training metrics</h2>
       <p className="text-xs text-stone-700">
-        As observed by hooks in the training process, sampled to a few updates per second
+        As observed by hooks in the training process. Steps count completed optimizer steps from 1. Sampled to a few updates per second
         {anySampled(metrics.events) ? "; some steps were skipped" : ""}.
       </p>
       {metrics.events.length === 0 ? (

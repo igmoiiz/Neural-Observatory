@@ -9,7 +9,11 @@ What it reports is what it observed, named for what it is:
 - ``backward_value``: mean of the scalar tensors ``.backward()`` was called on
   since the previous optimizer step (usually, but not necessarily, the loss);
   ``backward_calls`` says how many there were.
-- ``lr``: learning rate of the optimizer's first parameter group, after the step.
+- ``lr``: learning rate of the optimizer's first parameter group as used by this
+  step (read before any scheduler moves it on for the next step).
+
+Steps count completed optimizer steps from 1, so step N here is a script's step N-1
+when the script counts from 0.
 - ``grad_norm_at_step``: L2 norm of all gradients the optimizer is about to
   apply, so after any clipping the project does.
 - ``step_seconds``: wall time since the previous optimizer step (for the first

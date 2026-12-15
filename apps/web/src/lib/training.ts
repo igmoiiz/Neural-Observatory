@@ -45,8 +45,8 @@ export function splitArguments(text: string): string[] | null {
 
 export const METRIC_LABELS: Record<string, string> = {
   backward_value: "Value .backward() was called on",
-  lr: "Learning rate",
-  grad_norm_at_step: "Gradient norm at optimizer step",
+  lr: "Learning rate used by the step",
+  grad_norm_at_step: "Gradient norm applied (after any clipping)",
   step_seconds: "Seconds per step",
 };
 
