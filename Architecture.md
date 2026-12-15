@@ -456,6 +456,8 @@ Runs:
 - `GET /runs/{id}/events?after=&type=`: replay and live polling (ADR 0009)
 - `GET /runs/{id}/activations?graph=`: activation summaries placed on a graph only if the run trained exactly that model
 - `GET /projects/{id}/runs`
+- `GET /runs/{id}/attention`: attention maps of a generation run (ADR 0010)
+- `GET /runs/{id}/tokens`: labels for observed token ids, from the approved vocabulary file
 - `GET /runs/{id}/metrics`
 
 Graphs:

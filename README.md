@@ -4,7 +4,7 @@ A local-first platform that connects to AI/ML repositories, discovers
 models and pipelines, reconstructs evidence-backed architectures, and
 visualizes model structure and observed execution.
 
-**Status:** W5 complete: training telemetry. Done so far:
+**Status:** W6 complete: transformer explorer. Done so far:
 
 - the NO-IR schema (`packages/no-ir`);
 - runtime events (`packages/event-schema`);
@@ -13,6 +13,7 @@ visualizes model structure and observed execution.
 - approved, isolated runs through a runtime agent (trusted code only);
 - structural inspection and tracing of PyTorch models into NO-IR graphs;
 - live training telemetry from a project's own training script;
+- generation tracing: KV cache, next-token probabilities and attention maps;
 - a web UI (`apps/web`) to scan, approve, run and explore graphs down to source, with TypeScript types
   generated from NO-IR (`packages/frontend-types`).
 

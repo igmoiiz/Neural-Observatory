@@ -112,6 +112,10 @@ Before runtime analysis, show:
   - Files the run creates, changes or deletes in the project are listed afterwards, from directory metadata only.
   - The GPU stays hidden unless the approval allows it. GPU memory is not limited.
   - Telemetry is rate-limited at the source and again by the supervisor.
+- Generation runs (W6) execute a discovered generation script the same way, bounded by a clean call limit.
+  - The script loads whatever checkpoints its own code names, and the disclosure says so.
+  - Attention maps are batch item 0 only, size-limited, validated and stored compressed. No other tensor values are recorded.
+  - Token labels are read only from a vocabulary file named in the approval.
 - The web UI sends the hash of the configuration it displayed. If a config file, the scan or the machine's isolation changed since, the approval is refused and must be reviewed again.
 - Project source is served only through a stored graph, and only for files its provenance references. Sensitive names and symlinks are refused.
 

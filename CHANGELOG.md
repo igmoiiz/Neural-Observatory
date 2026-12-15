@@ -4,6 +4,14 @@
 
 ### Added
 
+- W6, transformer explorer (ADR 0010):
+  - `generation_trace` task: runs the project's own generation script with hooks.
+  - Each model call is recorded: inputs, returned cache tensors and their size, and top next-token probabilities before sampling.
+  - Attention maps per module and head, from softmax or recomputed from `scaled_dot_product_attention`.
+  - Token labels from a project vocabulary file.
+  - Generation view: calls table, KV-cache growth chart, top-token bars, and an attention heatmap with a table alternative.
+  - Event schema 0.3.0 (`generation.step`); migration `0006` (`run_artifacts`).
+
 - W5, training telemetry (ADR 0009):
   - `training_run` task: runs a discovered script with its arguments and an optional clean step limit, with hooks installed and no changes to project code.
   - Live charts of the value `.backward()` was called on, learning rate, gradient norm and step time; diverged values are shown as gaps.
