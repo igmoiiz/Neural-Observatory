@@ -28,6 +28,27 @@ class TrainingTarget(BaseModel):
     allow_gpu: bool = False
 
 
+class GenerationTarget(BaseModel):
+    """Run a project script that generates, and observe each model call."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    script_path: Annotated[str, Field(min_length=1, max_length=1024)]
+    arguments: Annotated[list[Argument], Field(max_length=64)] = Field(default_factory=list)
+    max_model_calls: Annotated[int, Field(ge=1, le=100_000)] | None = 64
+    """Stop cleanly after this many calls of the model. ``None`` lets the script decide."""
+    attention_calls: Annotated[int, Field(ge=0, le=64)] = 4
+    """Attention maps are kept for this many first calls."""
+    top_k: Annotated[int, Field(ge=1, le=50)] = 10
+    allow_gpu: bool = False
+    vocab_file: Annotated[str, Field(max_length=1024)] | None = None
+    """A project JSON vocabulary (token -> id), used only to label token ids."""
+
+
+class GenerationRecipe(GenerationTarget):
+    project_root: str
+    import_root: str
+
+
 class TrainingRecipe(TrainingTarget):
     project_root: str
     import_root: str
@@ -40,8 +61,11 @@ class TrainingError(ValueError):
 
 
 def build_training_recipe(
-    target: TrainingTarget, root: Path, working_dir: Path, report: DiscoveryReport
-) -> TrainingRecipe:
+    target: TrainingTarget | GenerationTarget,
+    root: Path,
+    working_dir: Path,
+    report: DiscoveryReport,
+) -> TrainingRecipe | GenerationRecipe:
     scripts = {d.source.path for d in report.discoveries if d.kind in SCRIPT_KINDS}
     if target.script_path not in scripts:
         raise TrainingError(
@@ -52,6 +76,15 @@ def build_training_recipe(
     script = root / target.script_path
     if script.resolve() != script or not script.is_file():
         raise TrainingError("script_not_discovered", f"{target.script_path} is not a regular file")
-    return TrainingRecipe(
-        **target.model_dump(), project_root=str(root), import_root=str(working_dir)
-    )
+    if isinstance(target, GenerationTarget) and target.vocab_file is not None:
+        vocab = root / target.vocab_file
+        if (
+            not target.vocab_file.endswith(".json")
+            or vocab.resolve() != vocab
+            or not vocab.is_file()
+        ):
+            raise TrainingError(
+                "invalid_vocab_file", "vocab_file must be a JSON file in the project"
+            )
+    kind = GenerationRecipe if isinstance(target, GenerationTarget) else TrainingRecipe
+    return kind(**target.model_dump(), project_root=str(root), import_root=str(working_dir))

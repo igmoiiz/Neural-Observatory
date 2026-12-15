@@ -25,8 +25,8 @@ from pydantic import (
 
 from no_ir import EvidenceKind, Shape, is_readable, parse_version
 
-EVENT_SCHEMA_VERSION = "0.2.0"
-"""0.2.0 (additive): non-finite metric values, activations by module path."""
+EVENT_SCHEMA_VERSION = "0.3.0"
+"""0.2.0: non-finite metric values, activations by module path. 0.3.0: generation steps."""
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
@@ -132,6 +132,35 @@ class NodeActivationPayload(_Model):
         return self
 
 
+class TokenProbability(_Model):
+    token_id: Count
+    probability: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class CacheTensor(_Model):
+    path: Annotated[str, StringConstraints(max_length=200)]
+    """Position in the structure the model returned, e.g. ``output[1][0][0]``."""
+    shape: Shape
+    dtype: NonEmptyStr
+    bytes: Count
+
+
+class GenerationStepPayload(_Model):
+    """One call of the model during generation, as observed by hooks.
+
+    ``top`` is a plain softmax over the returned logits at the last position,
+    before any temperature, top-k/top-p or other sampling the project applies.
+    """
+
+    call: Annotated[int, Strict(), Field(ge=1)]
+    input_shape: Shape | None = None
+    last_input_ids: Annotated[list[Count], Field(max_length=16)] = Field(default_factory=list)
+    cache_tensors: Annotated[list[CacheTensor], Field(max_length=256)] = Field(default_factory=list)
+    logits_shape: Shape | None = None
+    top: Annotated[list[TokenProbability], Field(max_length=50)] = Field(default_factory=list)
+    non_finite_logits: bool = False
+
+
 class TraceCompletedPayload(_Model):
     graph_id: Identifier
     is_complete: bool
@@ -190,6 +219,12 @@ class NodeActivation(_EventBase):
     payload: NodeActivationPayload
 
 
+class GenerationStep(_EventBase):
+    type: Literal["generation.step"] = "generation.step"
+    evidence: Literal[EvidenceKind.RUNTIME] = EvidenceKind.RUNTIME
+    payload: GenerationStepPayload
+
+
 class TraceCompleted(_EventBase):
     type: Literal["trace.completed"] = "trace.completed"
     evidence: Literal[EvidenceKind.TRACED] = EvidenceKind.TRACED
@@ -203,7 +238,13 @@ class TraceFailed(_EventBase):
 
 
 Event = Annotated[
-    RunStarted | RunStopped | TrainingMetrics | NodeActivation | TraceCompleted | TraceFailed,
+    RunStarted
+    | RunStopped
+    | TrainingMetrics
+    | NodeActivation
+    | GenerationStep
+    | TraceCompleted
+    | TraceFailed,
     Field(discriminator="type"),
 ]
 

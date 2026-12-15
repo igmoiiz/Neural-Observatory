@@ -135,6 +135,18 @@ class ExecutionRun(Base):
     """Training runs: model structure, telemetry summary, dropped messages, changed files."""
 
 
+class RunArtifact(Base):
+    """A validated, compressed result file of a run (for example attention maps)."""
+
+    __tablename__ = "run_artifacts"
+
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("execution_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    payload: Mapped[bytes] = mapped_column(LargeBinary)
+
+
 class ExecutionEvent(Base):
     __tablename__ = "execution_events"
 

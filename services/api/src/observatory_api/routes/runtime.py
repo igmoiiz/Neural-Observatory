@@ -22,6 +22,7 @@ from observatory_api.orm import (
     GraphRecord,
     Project,
 )
+from observatory_api.runtime.artifacts import AttentionArtifact, load_artifact
 from observatory_api.runtime.capabilities import IsolationCapabilities
 from observatory_api.runtime.config import (
     ConfigError,
@@ -329,3 +330,53 @@ def run_activations(
         if node is not None:
             latest[node] = payload
     return ActivationOverlay(matches=True, reason=None, nodes=latest)
+
+
+class VocabLabels(BaseModel):
+    labels: dict[str, str]
+    """Token id -> token text, for the ids this run observed."""
+    source: str | None
+
+
+MAX_VOCAB_BYTES = 32 * 1024 * 1024
+
+
+@router.get("/runs/{run_id}/attention", response_model=AttentionArtifact)
+def run_attention(run_id: str, session: SessionDep) -> AttentionArtifact:
+    if session.get(ExecutionRun, run_id) is None:
+        raise not_found("run", run_id)
+    artifact = load_artifact(session, run_id, "attention")
+    if artifact is None:
+        raise ApiError(404, "attention_not_found", "this run recorded no attention maps")
+    return artifact
+
+
+@router.get("/runs/{run_id}/tokens", response_model=VocabLabels)
+def run_token_labels(run_id: str, session: SessionDep) -> VocabLabels:
+    """Labels for observed token ids from the approved vocab file, or none."""
+    run = session.get(ExecutionRun, run_id)
+    if run is None:
+        raise not_found("run", run_id)
+    approval = session.get(ExecutionApproval, run.approval_id)
+    generation = json.loads(approval.config).get("generation") if approval else None
+    vocab_file = generation.get("vocab_file") if generation else None
+    if not vocab_file:
+        return VocabLabels(labels={}, source=None)
+    ids: set[int] = set()
+    for event in session.scalars(
+        select(ExecutionEvent).where(
+            ExecutionEvent.run_id == run_id, ExecutionEvent.type == "generation.step"
+        )
+    ):
+        payload = json.loads(event.payload)["payload"]
+        ids.update(payload.get("last_input_ids", []))
+        ids.update(t["token_id"] for t in payload.get("top", []))
+    path = Path(generation["project_root"]) / vocab_file
+    if path.resolve() != path or not path.is_file() or path.stat().st_size > MAX_VOCAB_BYTES:
+        raise ApiError(404, "vocab_missing", "the vocabulary file is no longer readable")
+    data = json.loads(path.read_text("utf-8"))
+    vocab = data.get("model", {}).get("vocab", data) if isinstance(data, dict) else {}
+    if not isinstance(vocab, dict):
+        raise ApiError(422, "vocab_unsupported", "expected a JSON object of token -> id")
+    labels = {str(i): str(token) for token, i in vocab.items() if isinstance(i, int) and i in ids}
+    return VocabLabels(labels=labels, source=vocab_file)

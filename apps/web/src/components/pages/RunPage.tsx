@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import type { RunOut, RunTelemetry } from "@/lib/api-types";
 import { isActive, useProjectGraphs, useRun, useRunEvents } from "@/lib/queries";
 import { anySampled, formatNumber, latestActivations, METRIC_LABELS, metricSeries } from "@/lib/training";
+import { GenerationView } from "../generation/GenerationView";
 import { ErrorState, LoadingState } from "../states";
 
 const STATUS: Record<RunOut["status"], string> = {
@@ -97,10 +98,10 @@ function Summary({ telemetry }: { telemetry: RunTelemetry }) {
       {s ? (
         <>
           <div>
-            <dt className="inline text-stone-700">Optimizer steps: </dt>
+            <dt className="inline text-stone-700">{s.model_calls !== undefined ? "Model calls" : "Optimizer steps"}: </dt>
             <dd className="inline">
-              {s.optimizer_steps}
-              {s.stopped_at_limit ? " (stopped at the step limit)" : ""}
+              {s.model_calls ?? s.optimizer_steps}
+              {s.stopped_at_limit ? " (stopped at the limit)" : ""}
             </dd>
           </div>
           <div>
@@ -185,7 +186,7 @@ export function RunPage({ runId }: { runId: string }) {
       </nav>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">
-          {run.task === "training_run" ? "Training run" : "Run"} ·{" "}
+          {{ training_run: "Training run", generation_trace: "Generation run" }[run.task] ?? "Run"} ·{" "}
           <span data-testid="run-status">{STATUS[run.status]}</span>
         </h1>
         {active ? (
@@ -199,6 +200,13 @@ export function RunPage({ runId }: { runId: string }) {
           {run.error_message} <span className="font-mono text-xs">({run.error_code})</span>
         </p>
       ) : null}
+      {run.task === "generation_trace" ? (
+        <div className="mt-6">
+          <GenerationView runId={runId} active={active} />
+        </div>
+      ) : null}
+      {run.task === "training_run" ? (
+      <>
       {metrics.error ? <ErrorState title="Could not load metrics" error={metrics.error} /> : null}
 
       <h2 className="mt-6 text-base font-semibold">Training metrics</h2>
@@ -219,11 +227,13 @@ export function RunPage({ runId }: { runId: string }) {
       <h2 className="mt-6 text-base font-semibold">Activations</h2>
       <p className="text-xs text-stone-700">Statistics of each module&apos;s output over finite values. No tensor values are recorded.</p>
       <Activations events={activations.events} />
-      {!active && run.task === "training_run" ? (
+      {!active ? (
         <>
           <h3 className="mt-3 text-sm font-semibold">Show on a graph</h3>
           <GraphLinks run={run} />
         </>
+      ) : null}
+      </>
       ) : null}
 
       {run.telemetry ? (

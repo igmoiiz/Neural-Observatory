@@ -59,6 +59,18 @@ VALID = [
     ("node.activation", ACTIVATION),
     ("trace.completed", {"graph_id": "g-1", "is_complete": False, "limitation_count": 2}),
     ("trace.failed", {"error_code": "fx_unsupported", "message": "dynamic control flow"}),
+    (
+        "generation.step",
+        {
+            "call": 2,
+            "input_shape": [1, 1],
+            "last_input_ids": [14],
+            "cache_tensors": [
+                {"path": "output[1][0][0]", "shape": [1, 2, 4, 8], "dtype": "float32", "bytes": 256}
+            ],
+            "top": [{"token_id": 14, "probability": 0.19}],
+        },
+    ),
 ]
 
 
@@ -104,7 +116,7 @@ def test_payload_must_match_type():
         {"timestamp": "2026-12-07T12:00:00"},
         {"run_id": "not-a-uuid"},
         {"project_id": ""},
-        {"schema_version": "0.3.0"},
+        {"schema_version": "0.4.0"},
         {"schema_version": "1.0.0"},
         {"extra_field": 1},
     ],

@@ -180,7 +180,7 @@ def test_hash_of_approvals_without_a_recipe_is_unchanged(app, project):
     with app.state.sessionmaker() as session:
         record = session.get(ExecutionApproval, approval_id)
         old = json.loads(record.config)
-        del old["recipe"], old["training"]
+        del old["recipe"], old["training"], old["generation"]
         assert ExecutionConfig.model_validate(old).config_hash() == record.config_hash
         canonical = json.dumps(old, sort_keys=True, separators=(",", ":"))
         assert hashlib.sha256(canonical.encode()).hexdigest() == record.config_hash

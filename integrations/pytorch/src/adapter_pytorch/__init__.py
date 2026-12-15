@@ -14,6 +14,7 @@ from adapter_sdk import (
 
 CAPTURE_SCRIPT = Path(__file__).with_name("capture_script.py")
 TELEMETRY_SCRIPT = Path(__file__).with_name("telemetry_script.py")
+GENERATION_SCRIPT = Path(__file__).with_name("generation_script.py")
 """Runs in the target interpreter by file path. Importing this package never imports torch."""
 
 TORCH_DISTRIBUTIONS = frozenset({"torch", "pytorch-lightning", "lightning", "torchvision"})
@@ -75,4 +76,4 @@ class PyTorchAdapter:
         return StaticDiscoverer(snapshot, self._now or datetime.now(UTC)).discover()
 
 
-__all__ = ["CAPTURE_SCRIPT", "TELEMETRY_SCRIPT", "PyTorchAdapter"]
+__all__ = ["CAPTURE_SCRIPT", "GENERATION_SCRIPT", "TELEMETRY_SCRIPT", "PyTorchAdapter"]

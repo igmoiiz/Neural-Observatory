@@ -37,6 +37,15 @@ class TelemetrySummary(_Model):
     stopped_at_limit: bool
 
 
+class GenerationSummary(_Model):
+    model_calls: Count
+    attention_maps: Count
+    skipped_maps: Count
+    hook_seconds: Annotated[float, Field(ge=0)]
+    wall_seconds: Annotated[float, Field(ge=0)]
+    stopped_at_limit: bool
+
+
 def _module_name(script_path: str) -> str:
     """``train.py`` -> ``train``; ``pkg/train.py`` -> ``pkg.train``."""
     return script_path.removesuffix(".py").replace("/", ".")

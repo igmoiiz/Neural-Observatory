@@ -13,7 +13,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from adapter_pytorch import CAPTURE_SCRIPT, TELEMETRY_SCRIPT
+from adapter_pytorch import CAPTURE_SCRIPT, GENERATION_SCRIPT, TELEMETRY_SCRIPT
 from observatory_agent import AGENT_SCRIPT
 from observatory_api.runtime.capabilities import Enforcement, IsolationCapabilities
 from observatory_api.runtime.inspection import (
@@ -23,6 +23,8 @@ from observatory_api.runtime.inspection import (
     build_recipe,
 )
 from observatory_api.runtime.training import (
+    GenerationRecipe,
+    GenerationTarget,
     TrainingError,
     TrainingRecipe,
     TrainingTarget,
@@ -35,6 +37,7 @@ class Task(StrEnum):
     ENVIRONMENT_PROBE = "environment_probe"
     STRUCTURAL_INSPECTION = "structural_inspection"
     TRAINING_RUN = "training_run"
+    GENERATION_TRACE = "generation_trace"
 
 
 class NetworkPolicy(StrEnum):
@@ -64,6 +67,14 @@ TASK_DESCRIPTIONS = {
         " user. With a step limit it is stopped cleanly after that many optimizer steps. Stop and"
         " the time limit end it immediately, which can leave a file half written."
     ),
+    Task.GENERATION_TRACE: (
+        "RUN THE PROJECT'S GENERATION SCRIPT: start the selected interpreter and run the script"
+        " shown as __main__ with the arguments shown, with Neural Observatory's hooks installed"
+        " to record each call of the model, the tensors it returns (such as a KV cache), its"
+        " top next-token probabilities and attention maps. The script does whatever its code"
+        " does, including loading the checkpoints it names. With a call limit it is stopped"
+        " cleanly after that many model calls."
+    ),
 }
 
 
@@ -84,6 +95,8 @@ class ExecutionRequest(BaseModel):
     """Required for, and only allowed with, ``structural_inspection``."""
     training: TrainingTarget | None = None
     """Required for, and only allowed with, ``training_run``."""
+    generation: GenerationTarget | None = None
+    """Required for, and only allowed with, ``generation_trace``."""
 
     @field_validator("working_dir")
     @classmethod
@@ -99,6 +112,8 @@ class ExecutionRequest(BaseModel):
             raise ValueError("structural_inspection needs 'inspection'; other tasks forbid it")
         if (self.task is Task.TRAINING_RUN) != (self.training is not None):
             raise ValueError("training_run needs 'training'; other tasks forbid it")
+        if (self.task is Task.GENERATION_TRACE) != (self.generation is not None):
+            raise ValueError("generation_trace needs 'generation'; other tasks forbid it")
         return self
 
 
@@ -121,11 +136,17 @@ class ExecutionConfig(BaseModel):
     isolation: IsolationCapabilities
     recipe: Recipe | None = None
     training: TrainingRecipe | None = None
+    generation: GenerationRecipe | None = None
+
+    @property
+    def script_run(self) -> TrainingRecipe | GenerationRecipe | None:
+        """The observed project script, for training and generation runs."""
+        return self.training or self.generation
 
     def config_hash(self) -> str:
         data = self.model_dump(mode="json")
         # Approvals stored before these optional fields existed must keep their hash.
-        for optional in ("recipe", "training"):
+        for optional in ("recipe", "training", "generation"):
             if data[optional] is None:
                 del data[optional]
         canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
@@ -217,6 +238,21 @@ def resolve_config(
             raise ConfigError(exc.code, str(exc)) from exc
         command += ["--telemetry-script", str(TELEMETRY_SCRIPT)]
         command += ["--recipe", training.model_dump_json()]
+    generation = None
+    if request.generation is not None:
+        if report is None:
+            raise ConfigError("scan_required", "scan the project before running generation")
+        try:
+            generation = build_training_recipe(request.generation, root, working, report)
+        except TrainingError as exc:
+            raise ConfigError(exc.code, str(exc)) from exc
+        command += [
+            "--telemetry-script",
+            str(GENERATION_SCRIPT),
+            "--artifact-file",
+            "{artifact_file}",
+        ]
+        command += ["--recipe", generation.model_dump_json()]
     return ExecutionConfig(
         project_id=project_id,
         project_root=str(root),
@@ -231,6 +267,7 @@ def resolve_config(
         isolation=isolation,
         recipe=recipe,
         training=training,
+        generation=generation,
     )
 
 
@@ -264,6 +301,23 @@ def build_disclosure(config: ExecutionConfig, env_names: list[str]) -> Disclosur
             " No tensor values."
         )
     gpu = "hidden from CUDA (CUDA_VISIBLE_DEVICES=-1)"
+    if config.generation is not None:
+        g = config.generation
+        warnings.insert(1, "This run executes the project's generation script.")
+        if g.allow_gpu:
+            gpu = "allowed; GPU memory is not limited by Neural Observatory"
+        files += (
+            f" The script {g.script_path} runs from {config.working_dir}; it may read"
+            " checkpoints and other files, and any files it creates or changes in the project"
+            " are listed after the run."
+        )
+        if g.vocab_file:
+            files += f" Token labels are read from {g.vocab_file}."
+        telemetry += (
+            " Per model call: input shape and last input token ids, shapes and sizes of the"
+            " tensors it returns (such as a KV cache), and the top next-token probabilities."
+            f" Attention probabilities (batch item 0) for the first {g.attention_calls} calls."
+        )
     if config.training is not None:
         t = config.training
         warnings.insert(1, "This run executes the project's training script.")

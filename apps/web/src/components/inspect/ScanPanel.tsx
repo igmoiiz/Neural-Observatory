@@ -95,6 +95,14 @@ export function ScanPanel({ projectId }: { projectId: string }) {
             </p>
             <TrainForm key={report.scanned_at} projectId={projectId} report={report} />
           </details>
+          <details className="mt-3" data-testid="generate-section">
+            <summary className="cursor-pointer text-base font-semibold">Generate and observe</summary>
+            <p className="mt-1 text-xs text-stone-700">
+              Runs one of the project&apos;s generation scripts and records each model call, the cache it returns, its
+              next-token probabilities and attention maps.
+            </p>
+            <TrainForm key={`g${report.scanned_at}`} projectId={projectId} report={report} mode="generation" />
+          </details>
         </>
       ) : null}
     </section>

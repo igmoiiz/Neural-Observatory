@@ -107,7 +107,23 @@ export interface TrainingRequest {
   };
 }
 
-export type ExecutionRequest = InspectionRequest | TrainingRequest;
+export interface GenerationRequest {
+  task: "generation_trace";
+  interpreter: string;
+  network: "blocked" | "unrestricted";
+  timeout_seconds: number;
+  generation: {
+    script_path: string;
+    arguments: string[];
+    max_model_calls: number | null;
+    attention_calls: number;
+    top_k: number;
+    allow_gpu: boolean;
+    vocab_file: string | null;
+  };
+}
+
+export type ExecutionRequest = InspectionRequest | TrainingRequest | GenerationRequest;
 
 /** What Security.md §5 requires the user to see before approving. */
 export interface Disclosure {
@@ -116,6 +132,7 @@ export interface Disclosure {
     working_dir: string;
     recipe: { module: string; class_name: string; arguments: unknown; inputs: unknown; device: string } | null;
     training: { script_path: string; arguments: string[]; stop_after_steps: number | null; allow_gpu: boolean } | null;
+    generation: { script_path: string; arguments: string[]; max_model_calls: number | null; allow_gpu: boolean } | null;
   };
   config_hash: string;
   task_description: string;
@@ -145,7 +162,8 @@ export interface RunOut {
 
 export interface RunTelemetry {
   summary?: {
-    optimizer_steps: number;
+    model_calls?: number;
+    optimizer_steps?: number;
     metric_messages: number;
     hook_seconds: number;
     wall_seconds: number;

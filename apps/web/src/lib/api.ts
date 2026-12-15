@@ -121,6 +121,8 @@ export const api = {
   startRun: (runId: string) => post<RunOut>(`/runs/${id(runId)}/start`),
   stopRun: (runId: string) => post<RunOut>(`/runs/${id(runId)}/stop`),
   getRun: (runId: string) => fetchJson<RunOut>(`/runs/${id(runId)}`),
+  getAttention: (runId: string) => fetchJson<unknown>(`/runs/${id(runId)}/attention`),
+  getTokens: (runId: string) => fetchJson<{ labels: Record<string, string>; source: string | null }>(`/runs/${id(runId)}/tokens`),
   listRuns: (projectId: string) => fetchJson<RunOut[]>(`/projects/${id(projectId)}/runs`),
   getEvents: (runId: string, after: number, type: string) =>
     fetchJson<EventsPage>(`/runs/${id(runId)}/events?after=${after}&limit=2000&type=${id(type)}`),

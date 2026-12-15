@@ -70,7 +70,7 @@ def probe_environment() -> dict:
     }
 
 
-TASKS = ("environment_probe", "structural_inspection", "training_run")
+TASKS = ("environment_probe", "structural_inspection", "training_run", "generation_trace")
 
 
 def structural_inspection(args: argparse.Namespace) -> None:
@@ -83,14 +83,15 @@ def structural_inspection(args: argparse.Namespace) -> None:
     module.run(json.loads(args.recipe), args.capture_file)
 
 
-def training_run(args: argparse.Namespace, channel: Channel) -> int:
-    """Run the project's training script as ``__main__`` with telemetry installed.
+def script_run(args: argparse.Namespace, channel: Channel) -> int:
+    """Run a project script as ``__main__`` with the adapter's observer installed.
 
-    The script's own exit code is returned. Stopping at the approved step limit
-    is a clean exit (0) reported through the telemetry summary.
+    Used by ``training_run`` and ``generation_trace``. The script's own exit code is
+    returned. Stopping at the approved limit is a clean exit (0) reported through
+    the observer's summary.
     """
     recipe = json.loads(args.recipe)
-    spec = importlib.util.spec_from_file_location("observatory_telemetry", args.telemetry_script)
+    spec = importlib.util.spec_from_file_location("observatory_observer", args.telemetry_script)
     if spec is None or spec.loader is None:
         raise RuntimeError("telemetry script could not be loaded")
     module = importlib.util.module_from_spec(spec)
@@ -111,7 +112,10 @@ def training_run(args: argparse.Namespace, channel: Channel) -> int:
             if code is not None and not isinstance(code, int):
                 sys.stderr.write(f"{code}\n")
 
-    module.run(recipe, channel.send, train)
+    if args.task == "generation_trace":
+        module.run(recipe, channel.send, train, args.artifact_file)
+    else:
+        module.run(recipe, channel.send, train)
     return exit_code
 
 
@@ -123,19 +127,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--capture-file")
     parser.add_argument("--recipe")
     parser.add_argument("--telemetry-script")
+    parser.add_argument("--artifact-file")
     args = parser.parse_args(argv)
     inspecting = args.task == "structural_inspection"
     if inspecting and not (args.capture_script and args.capture_file and args.recipe):
         parser.error("structural_inspection needs --capture-script, --capture-file and --recipe")
     if args.task == "training_run" and not (args.telemetry_script and args.recipe):
         parser.error("training_run needs --telemetry-script and --recipe")
+    if args.task == "generation_trace" and not (
+        args.telemetry_script and args.recipe and args.artifact_file
+    ):
+        parser.error("generation_trace needs --telemetry-script, --recipe and --artifact-file")
     channel = Channel(args.events_file)
     try:
         channel.send("environment", probe_environment())
         if inspecting:
             structural_inspection(args)
-        if args.task == "training_run":
-            return training_run(args, channel)
+        if args.task in ("training_run", "generation_trace"):
+            return script_run(args, channel)
     finally:
         channel.close()
     return 0

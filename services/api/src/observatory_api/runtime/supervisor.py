@@ -31,6 +31,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from event_schema import (
     EnvironmentInfo,
+    GenerationStep,
+    GenerationStepPayload,
     NodeActivation,
     NodeActivationPayload,
     RunStarted,
@@ -49,10 +51,11 @@ from no_ir import ArchitectureGraph
 from observatory_api.errors import ApiError
 from observatory_api.graph_store import save_graph
 from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun
+from observatory_api.runtime.artifacts import store_artifact
 from observatory_api.runtime.capabilities import IsolationCapabilities
 from observatory_api.runtime.config import ExecutionConfig, NetworkPolicy
 from observatory_api.runtime.file_changes import diff_files, snapshot_files
-from observatory_api.runtime.telemetry import ModelStructure, TelemetrySummary
+from observatory_api.runtime.telemetry import GenerationSummary, ModelStructure, TelemetrySummary
 
 log = logging.getLogger("observatory_api.runtime")
 
@@ -63,7 +66,7 @@ MAX_EVENTS_BYTES = 512 * 1024 * 1024
 READ_CHUNK_BYTES = 4 * 1024 * 1024
 MESSAGES_PER_SECOND = 40.0
 MESSAGE_BURST = 200.0
-RATE_LIMITED = frozenset({"training_step", "activation"})
+RATE_LIMITED = frozenset({"training_step", "activation", "generation_step"})
 """Telemetry beyond the rate limit is dropped and counted, never fatal."""
 PROGRESS_SECONDS = 2.0
 MAX_EVENT_LINE_BYTES = 64 * 1024
@@ -334,7 +337,12 @@ class RunSupervisor:
         events_file = run_dir / "events.jsonl"
         events_file.touch()
         capture_file = run_dir / "capture.json"
-        paths = {"{events_file}": str(events_file), "{capture_file}": str(capture_file)}
+        artifact_file = run_dir / "artifact.json"
+        paths = {
+            "{events_file}": str(events_file),
+            "{capture_file}": str(capture_file),
+            "{artifact_file}": str(artifact_file),
+        }
         argv = [paths.get(part, part) for part in config.command]
         sequence = 0
         stdout, stderr = _Tail(), _Tail()
@@ -413,6 +421,14 @@ class RunSupervisor:
         def on_summary(payload: dict) -> None:
             telemetry["summary"] = TelemetrySummary.model_validate(payload).model_dump()
 
+        def on_generation_step(payload: dict) -> None:
+            emit(
+                GenerationStep(**envelope(), payload=GenerationStepPayload.model_validate(payload))
+            )
+
+        def on_generation_summary(payload: dict) -> None:
+            telemetry["summary"] = GenerationSummary.model_validate(payload).model_dump()
+
         handlers: dict[str, Callable[[dict], None]] = {"environment": on_environment}
         if config.training is not None:
             handlers |= {
@@ -420,6 +436,11 @@ class RunSupervisor:
                 "activation": on_activation,
                 "model_structure": on_structure,
                 "telemetry_summary": on_summary,
+            }
+        if config.generation is not None:
+            handlers |= {
+                "generation_step": on_generation_step,
+                "generation_summary": on_generation_summary,
             }
 
         def handle_message(line: bytes) -> None:
@@ -457,10 +478,10 @@ class RunSupervisor:
 
         proc = None
         failure_message: str | None = None
-        before = snapshot_files(config.project_root) if config.training is not None else None
+        before = snapshot_files(config.project_root) if config.script_run is not None else None
         try:
             env = scrubbed_environment(config.interpreter, run_dir)
-            if config.training is not None and config.training.allow_gpu:
+            if config.script_run is not None and config.script_run.allow_gpu:
                 del env["CUDA_VISIBLE_DEVICES"]
             proc = _Process(config, argv, env)
             self._set(run_id, status="running")
@@ -537,6 +558,12 @@ class RunSupervisor:
         finally:
             if proc is not None:
                 proc.close()
+            if config.generation is not None:
+                try:
+                    store_artifact(self._factory, run_id, "attention", artifact_file)
+                except (OSError, ValueError, ValidationError):
+                    log.exception("run %s: attention maps could not be stored", run_id)
+                    telemetry["attention_error"] = "the attention maps could not be read"
             if before is not None:
                 try:
                     telemetry["files_changed"] = diff_files(before, config.project_root)
@@ -569,7 +596,7 @@ class RunSupervisor:
                     error_message=message,
                     stdout_tail=stdout.text(),
                     stderr_tail=stderr.text(),
-                    telemetry=json.dumps(telemetry) if config.training is not None else None,
+                    telemetry=json.dumps(telemetry) if config.script_run is not None else None,
                 )
                 shutil.rmtree(run_dir, ignore_errors=True)
                 with self._lock:

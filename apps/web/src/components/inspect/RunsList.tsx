@@ -8,6 +8,7 @@ const TASK: Record<string, string> = {
   training_run: "Training",
   structural_inspection: "Inspection",
   environment_probe: "Environment check",
+  generation_trace: "Generation",
 };
 
 export function RunsList({ projectId }: { projectId: string }) {
