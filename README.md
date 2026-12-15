@@ -4,7 +4,7 @@ A local-first platform that connects to AI/ML repositories, discovers
 models and pipelines, reconstructs evidence-backed architectures, and
 visualizes model structure and observed execution.
 
-**Status:** W3 complete on fixture models. Done so far:
+**Status:** MVP flow complete (W4). Done so far:
 
 - the NO-IR schema (`packages/no-ir`);
 - runtime events (`packages/event-schema`);
@@ -12,10 +12,20 @@ visualizes model structure and observed execution.
 - a safe repository scanner and PyTorch static discovery;
 - approved, isolated runs through a runtime agent (trusted code only);
 - structural inspection and tracing of PyTorch models into NO-IR graphs;
-- a read-only web graph viewer (`apps/web`, Phase 7a) with TypeScript types
+- a web UI (`apps/web`) to scan, approve, run and explore graphs down to source, with TypeScript types
   generated from NO-IR (`packages/frontend-types`).
 
-The web UI does not yet start scans; it shows stored graphs.
+To use it, start the API and the web UI in two terminals, both in this folder,
+then open http://127.0.0.1:3000:
+
+```
+uv run neural-observatory-api
+npm run web:dev
+```
+
+Inspecting a model runs its code, so it needs a Python environment with that
+project's PyTorch. Use one inside the project (`.venv`) or keep it separate in
+`~/.neural-observatory/envs/<name>`.
 
 ## Development
 

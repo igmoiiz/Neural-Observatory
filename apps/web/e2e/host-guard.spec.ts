@@ -36,5 +36,5 @@ test("cross-site POSTs are refused through the rewrite", async ({ baseURL }) => 
   const host = new URL(baseURL!).host;
   const path = "/api/v1/projects/missing/scan";
   expect(await statusFor(baseURL!, path, host, { method: "POST", origin: "https://evil.example" })).toBe(403);
-  expect(await statusFor(baseURL!, path, host, { method: "POST", origin: "http://127.0.0.1:3000" })).toBe(404);
+  expect(await statusFor(baseURL!, path, host, { method: "POST", origin: new URL(baseURL!).origin })).toBe(404);
 });

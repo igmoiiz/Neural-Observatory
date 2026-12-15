@@ -2,7 +2,9 @@ import type { Limitation, ParameterSpec, Provenance, TensorSpec } from "@neural-
 import type { ReactNode } from "react";
 import { EDGE_STYLE } from "@/lib/evidence";
 import { formatDim, limitationsFor, type Edge, type Graph, type Node } from "@/lib/graph";
+import { displayName, type VisibleEdge } from "@/lib/collapse";
 import { EvidenceBadge } from "./EvidenceBadge";
+import { SourceLink } from "./SourcePanel";
 
 export type Selection = { kind: "node" | "edge"; id: string } | null;
 
@@ -124,7 +126,7 @@ function Attributes({ attributes }: { attributes: Record<string, unknown> }) {
   );
 }
 
-function ProvenanceList({ records }: { records: Provenance[] }) {
+function ProvenanceList({ records, recordId }: { records: Provenance[]; recordId?: string }) {
   return (
     <ol className="space-y-2" aria-label="Provenance records">
       {records.map((p, i) => (
@@ -141,20 +143,14 @@ function ProvenanceList({ records }: { records: Provenance[] }) {
             <Field label="Captured at">
               <time dateTime={p.captured_at}>{p.captured_at}</time>
             </Field>
-            <Field label="Source">
-              {p.source ? (
-                <span className="font-mono text-xs">
-                  {p.source.path}
-                  {p.source.line_start != null ? `:${p.source.line_start}` : ""}
-                  {p.source.line_end != null ? `–${p.source.line_end}` : ""}
-                  {p.source.column != null ? ` col ${p.source.column}` : ""}
-                </span>
-              ) : (
-                <Missing />
-              )}
-            </Field>
             {p.detail ? <Field label="Detail">{p.detail}</Field> : null}
+            {p.source ? null : (
+              <Field label="Source">
+                <Missing />
+              </Field>
+            )}
           </dl>
+          {p.source ? <SourceLink recordId={recordId} source={p.source} /> : null}
         </li>
       ))}
     </ol>
@@ -175,13 +171,13 @@ function Limitations({ items }: { items: Limitation[] }) {
   );
 }
 
-function NodeDetails({ graph, node, onSelect }: { graph: Graph; node: Node; onSelect: (s: Selection) => void }) {
+function NodeDetails({ graph, node, onSelect, recordId }: { graph: Graph; node: Node; onSelect: (s: Selection) => void; recordId?: string }) {
   const parent = node.parent_id ? graph.nodes.find((n) => n.id === node.parent_id) : undefined;
   return (
     <>
       <header className="pb-3">
         <p className="text-xs uppercase tracking-wide text-stone-600">Node</p>
-        <h2 className="break-words text-lg font-semibold">{node.name}</h2>
+        <h2 className="break-words text-lg font-semibold">{displayName(node)}</h2>
       </header>
       <dl className="pb-2">
         <Field label="Category">{node.category}</Field>
@@ -222,7 +218,7 @@ function NodeDetails({ graph, node, onSelect }: { graph: Graph; node: Node; onSe
         <Attributes attributes={node.attributes} />
       </Section>
       <Section title={`Provenance (${node.provenance.length})`}>
-        <ProvenanceList records={node.provenance} />
+        <ProvenanceList key={node.id} records={node.provenance} recordId={recordId} />
       </Section>
       <Section title="Limitations">
         <Limitations items={limitationsFor(graph, "node", node.id)} />
@@ -239,7 +235,7 @@ function NodeLink({ id, label, onSelect }: { id: string; label: string; onSelect
   );
 }
 
-function EdgeDetails({ graph, edge, onSelect }: { graph: Graph; edge: Edge; onSelect: (s: Selection) => void }) {
+function EdgeDetails({ graph, edge, onSelect, recordId }: { graph: Graph; edge: Edge; onSelect: (s: Selection) => void; recordId?: string }) {
   const name = (id: string) => graph.nodes.find((n) => n.id === id)?.name ?? id;
   return (
     <>
@@ -268,7 +264,7 @@ function EdgeDetails({ graph, edge, onSelect }: { graph: Graph; edge: Edge; onSe
         <Attributes attributes={edge.attributes} />
       </Section>
       <Section title={`Provenance (${edge.provenance.length})`}>
-        <ProvenanceList records={edge.provenance} />
+        <ProvenanceList key={edge.id} records={edge.provenance} recordId={recordId} />
       </Section>
       <Section title="Limitations">
         <Limitations items={limitationsFor(graph, "edge", edge.id)} />
@@ -277,15 +273,59 @@ function EdgeDetails({ graph, edge, onSelect }: { graph: Graph; edge: Edge; onSe
   );
 }
 
-export function Inspector({ graph, selection, onSelect }: { graph: Graph; selection: Selection; onSelect: (s: Selection) => void }) {
+/** Several recorded edges drawn as one because a block is collapsed. */
+function EdgeGroupDetails({ graph, group, onSelect }: { graph: Graph; group: VisibleEdge; onSelect: (s: Selection) => void }) {
+  const label = (id: string) => {
+    const node = graph.nodes.find((n) => n.id === id);
+    return node ? displayName(node) : id;
+  };
+  return (
+    <>
+      <header className="pb-3">
+        <p className="text-xs uppercase tracking-wide text-stone-600">Grouped connections</p>
+        <h2 className="break-words text-lg font-semibold">
+          {label(group.source)} → {label(group.target)}
+        </h2>
+      </header>
+      <p className="pb-2 text-sm text-stone-700">
+        {group.members.length} recorded {EDGE_STYLE[group.edge_type].label} edges, drawn as one line while a block is collapsed.
+        Opening one expands the blocks that contain it.
+      </p>
+      <ul className="space-y-1 text-sm" aria-label="Grouped edges">
+        {group.members.map((m) => (
+          <li key={m.id}>
+            <button type="button" className="text-left text-blue-800 underline" onClick={() => onSelect({ kind: "edge", id: m.id })}>
+              {label(m.source)} → {label(m.target)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export interface InspectorProps {
+  graph: Graph;
+  selection: Selection;
+  onSelect: (s: Selection) => void;
+  /** Storage record ID; without it source files cannot be opened. */
+  recordId?: string;
+  /** The grouped edge with this ID, if one is drawn. */
+  findGroup?: (id: string) => VisibleEdge | undefined;
+}
+
+export function Inspector({ graph, selection, onSelect, recordId, findGroup }: InspectorProps) {
   const node = selection?.kind === "node" ? graph.nodes.find((n) => n.id === selection.id) : undefined;
   const edge = selection?.kind === "edge" ? graph.edges.find((e) => e.id === selection.id) : undefined;
+  const group = selection?.kind === "edge" && !edge ? findGroup?.(selection.id) : undefined;
   return (
     <aside aria-label="Inspector" className="h-full overflow-y-auto p-4" data-testid="inspector">
       {node ? (
-        <NodeDetails graph={graph} node={node} onSelect={onSelect} />
+        <NodeDetails graph={graph} node={node} onSelect={onSelect} recordId={recordId} />
       ) : edge ? (
-        <EdgeDetails graph={graph} edge={edge} onSelect={onSelect} />
+        <EdgeDetails graph={graph} edge={edge} onSelect={onSelect} recordId={recordId} />
+      ) : group ? (
+        <EdgeGroupDetails graph={graph} group={group} onSelect={onSelect} />
       ) : (
         <p className="text-sm text-stone-700">
           Select a node or edge on the canvas, or a node in the list, to inspect its shapes, parameters,

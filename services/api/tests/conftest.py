@@ -32,8 +32,14 @@ def database_url(tmp_path: Path) -> str:
 
 
 @pytest.fixture
-def app(database_url: str) -> Iterator[FastAPI]:
-    application = create_app(Settings(database_url=database_url, allowed_hosts=TEST_HOSTS))
+def app(database_url: str, tmp_path: Path) -> Iterator[FastAPI]:
+    application = create_app(
+        Settings(
+            database_url=database_url,
+            allowed_hosts=TEST_HOSTS,
+            environments_dir=str(tmp_path / "envs"),
+        )
+    )
     yield application
     application.state.engine.dispose()
 

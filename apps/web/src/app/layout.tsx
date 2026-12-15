@@ -20,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Link href="/" className="font-semibold tracking-tight">
             Neural Observatory
           </Link>
-          <span className="text-xs text-stone-300">local · read-only graph viewer</span>
+          <span className="text-xs text-stone-300">runs on this computer only</span>
         </header>
         <Providers>
           <main id="main" className="min-h-0 flex-1">

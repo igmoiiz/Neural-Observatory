@@ -10,5 +10,5 @@ export function GraphPage({ recordId }: { recordId: string }) {
   if (graph.isError) {
     return <ErrorState title="Could not load graph" error={graph.error} onRetry={() => graph.refetch()} />;
   }
-  return <GraphView graph={graph.data} />;
+  return <GraphView graph={graph.data} recordId={recordId} />;
 }

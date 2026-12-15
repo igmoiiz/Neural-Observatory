@@ -72,7 +72,8 @@ jobs:
           cache: npm
       - uses: astral-sh/setup-uv@v6
       - run: npm ci
-      - run: uv sync --locked
+      # The MVP flow test runs a real model, so it needs the CPU-only torch group.
+      - run: uv sync --locked --group torch
       - name: Generated frontend types match the NO-IR schema (ADR 0004)
         run: npm run types:check
       - name: Schema-test fixture JSON matches its builder

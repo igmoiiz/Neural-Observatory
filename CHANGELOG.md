@@ -4,6 +4,14 @@
 
 ### Added
 
+- W4, the MVP flow in the browser:
+  - Add a local folder, scan it, pick a model, review exactly what will run, approve, run, and open the graph.
+  - An approval is refused if what would run has changed since it was reviewed (`expected_hash`).
+  - Collapsible blocks. Larger graphs open as an outline; edges into a collapsed block are drawn to the block, and grouped lines list every recorded edge.
+  - Source panel: the code behind a node, highlighted, with a warning if the file changed after the capture.
+  - `GET /graphs/{id}/source` serves only files that the graph's own provenance references.
+  - Virtual environments in `~/.neural-observatory/envs` are offered as interpreters.
+
 - W3, structural inspection of PyTorch models (ADR 0008):
   - `structural_inspection` task: builds a discovered class from a declarative, approved recipe, on the `meta` device by default.
   - Capture of the module tree, parameters and buffers, module input and output shapes, and data flow from `torch.export` with FX as a fallback.

@@ -1,9 +1,19 @@
 import { EVIDENCE } from "@/lib/evidence";
+import { descendantCount, displayName } from "@/lib/collapse";
 import { childrenByParent, evidenceKinds, limitationsFor, type Graph, type Node } from "@/lib/graph";
 import type { Selection } from "./Inspector";
+import { ToggleButton } from "./ToggleButton";
 
-/** Keyboard- and screen-reader-friendly list of every node, mirroring the hierarchy. */
-export function NodeList({ graph, selection, onSelect }: { graph: Graph; selection: Selection; onSelect: (s: Selection) => void }) {
+interface NodeListProps {
+  graph: Graph;
+  expanded: ReadonlySet<string>;
+  selection: Selection;
+  onSelect: (s: Selection) => void;
+}
+
+/** Keyboard- and screen-reader-friendly tree of nodes, open in the same places as the canvas. */
+export function NodeList({ graph, expanded, selection, onSelect }: NodeListProps) {
+  const inside = descendantCount(graph);
   const byParent = childrenByParent(graph.nodes);
   const render = (parent: string | null, depth: number) => {
     const nodes = byParent.get(parent) ?? [];
@@ -15,21 +25,26 @@ export function NodeList({ graph, selection, onSelect }: { graph: Graph; selecti
           const limits = limitationsFor(graph, "node", node.id).length;
           return (
             <li key={node.id}>
+              <div className="flex items-center gap-1">
               <button
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onSelect({ kind: "node", id: node.id })}
-                className={`my-0.5 w-full rounded px-2 py-1 text-left text-sm hover:bg-stone-200 ${
+                className={`my-0.5 min-w-0 flex-1 rounded px-2 py-1 text-left text-sm hover:bg-stone-200 ${
                   selected ? "bg-blue-100 font-semibold ring-2 ring-blue-700" : ""
                 }`}
               >
-                <span className="block truncate">{node.name}</span>
+                <span className="block truncate">{displayName(node)}</span>
                 <span className="block truncate text-[11px] text-stone-700">
                   {node.category} · {evidenceKinds(node).map((k) => EVIDENCE[k].short).join(", ")}
                   {limits > 0 ? ` · ⚠ ${limits}` : ""}
                 </span>
               </button>
-              {render(node.id, depth + 1)}
+              {inside.get(node.id) ? (
+                <ToggleButton id={node.id} name={displayName(node)} expanded={expanded.has(node.id)} hidden={inside.get(node.id)!} />
+              ) : null}
+              </div>
+              {expanded.has(node.id) ? render(node.id, depth + 1) : null}
             </li>
           );
         })}
