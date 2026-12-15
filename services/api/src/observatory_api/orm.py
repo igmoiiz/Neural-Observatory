@@ -131,6 +131,8 @@ class ExecutionRun(Base):
         nullable=True,
     )
     """Graph produced by an inspection run."""
+    telemetry: Mapped[str | None] = mapped_column(Text, nullable=True)
+    """Training runs: model structure, telemetry summary, dropped messages, changed files."""
 
 
 class ExecutionEvent(Base):

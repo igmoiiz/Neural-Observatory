@@ -36,3 +36,6 @@ Thumbs.db
 
 # Claude local worktrees
 .claude/worktrees/
+
+# Written by Next.js dev tooling
+apps/web/AGENTS.md

@@ -13,7 +13,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from adapter_pytorch import CAPTURE_SCRIPT
+from adapter_pytorch import CAPTURE_SCRIPT, TELEMETRY_SCRIPT
 from observatory_agent import AGENT_SCRIPT
 from observatory_api.runtime.capabilities import Enforcement, IsolationCapabilities
 from observatory_api.runtime.inspection import (
@@ -22,12 +22,19 @@ from observatory_api.runtime.inspection import (
     RecipeError,
     build_recipe,
 )
+from observatory_api.runtime.training import (
+    TrainingError,
+    TrainingRecipe,
+    TrainingTarget,
+    build_training_recipe,
+)
 from observatory_scanner import DiscoveryReport
 
 
 class Task(StrEnum):
     ENVIRONMENT_PROBE = "environment_probe"
     STRUCTURAL_INSPECTION = "structural_inspection"
+    TRAINING_RUN = "training_run"
 
 
 class NetworkPolicy(StrEnum):
@@ -49,6 +56,14 @@ TASK_DESCRIPTIONS = {
         " example inputs and trace it with torch.export (FX as fallback). Checkpoints are not"
         " loaded by Neural Observatory and tensor values are not recorded."
     ),
+    Task.TRAINING_RUN: (
+        "RUN THE PROJECT'S TRAINING SCRIPT: start the selected interpreter and run the script"
+        " shown as __main__ with the arguments shown, with Neural Observatory's hooks installed"
+        " to report training metrics and activation summaries. The script does whatever its code"
+        " does: it may read datasets, load checkpoints and write checkpoints and logs, as your"
+        " user. With a step limit it is stopped cleanly after that many optimizer steps. Stop and"
+        " the time limit end it immediately, which can leave a file half written."
+    ),
 }
 
 
@@ -67,6 +82,8 @@ class ExecutionRequest(BaseModel):
     network: NetworkPolicy = NetworkPolicy.BLOCKED
     inspection: InspectionTarget | None = None
     """Required for, and only allowed with, ``structural_inspection``."""
+    training: TrainingTarget | None = None
+    """Required for, and only allowed with, ``training_run``."""
 
     @field_validator("working_dir")
     @classmethod
@@ -80,6 +97,8 @@ class ExecutionRequest(BaseModel):
     def _inspection_matches_task(self) -> Self:
         if (self.task is Task.STRUCTURAL_INSPECTION) != (self.inspection is not None):
             raise ValueError("structural_inspection needs 'inspection'; other tasks forbid it")
+        if (self.task is Task.TRAINING_RUN) != (self.training is not None):
+            raise ValueError("training_run needs 'training'; other tasks forbid it")
         return self
 
 
@@ -101,12 +120,14 @@ class ExecutionConfig(BaseModel):
     network: NetworkPolicy
     isolation: IsolationCapabilities
     recipe: Recipe | None = None
+    training: TrainingRecipe | None = None
 
     def config_hash(self) -> str:
         data = self.model_dump(mode="json")
-        if self.recipe is None:
-            # Approvals stored before recipes existed must keep their hash.
-            del data["recipe"]
+        # Approvals stored before these optional fields existed must keep their hash.
+        for optional in ("recipe", "training"):
+            if data[optional] is None:
+                del data[optional]
         canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -186,6 +207,16 @@ def resolve_config(
             raise ConfigError(exc.code, str(exc)) from exc
         command += ["--capture-script", str(CAPTURE_SCRIPT), "--capture-file", "{capture_file}"]
         command += ["--recipe", recipe.model_dump_json()]
+    training = None
+    if request.training is not None:
+        if report is None:
+            raise ConfigError("scan_required", "scan the project before running training")
+        try:
+            training = build_training_recipe(request.training, root, working, report)
+        except TrainingError as exc:
+            raise ConfigError(exc.code, str(exc)) from exc
+        command += ["--telemetry-script", str(TELEMETRY_SCRIPT)]
+        command += ["--recipe", training.model_dump_json()]
     return ExecutionConfig(
         project_id=project_id,
         project_root=str(root),
@@ -199,6 +230,7 @@ def resolve_config(
         network=request.network,
         isolation=isolation,
         recipe=recipe,
+        training=training,
     )
 
 
@@ -231,6 +263,27 @@ def build_disclosure(config: ExecutionConfig, env_names: list[str]) -> Disclosur
             " dtypes, traced operations with their scalar arguments, and source line numbers."
             " No tensor values."
         )
+    gpu = "hidden from CUDA (CUDA_VISIBLE_DEVICES=-1)"
+    if config.training is not None:
+        t = config.training
+        warnings.insert(1, "This run executes the project's training script.")
+        if t.stop_after_steps is None:
+            warnings.append(
+                "No step limit: the run ends when the script ends or the time limit kills it."
+            )
+        if t.allow_gpu:
+            gpu = "allowed; GPU memory is not limited by Neural Observatory"
+        files += (
+            f" The script {t.script_path} runs from {config.working_dir} and may create or change"
+            " files there, such as checkpoints and logs. Files created, changed or deleted in the"
+            " project are listed after the run."
+        )
+        telemetry += (
+            " Per optimizer step (sampled to a few per second): the value .backward() was called"
+            " on, learning rate, gradient norm and step time. Activation summaries (shape, dtype,"
+            " min, max, mean, std, NaN and Inf counts) of the model's top two module levels, and"
+            " its module paths, types and parameter shapes. No tensor values."
+        )
     return Disclosure(
         config=config,
         config_hash=config.config_hash(),
@@ -249,7 +302,7 @@ def build_disclosure(config: ExecutionConfig, env_names: list[str]) -> Disclosur
                 if config.isolation.process_count_limit == Enforcement.ENFORCED
                 else " (not enforced)"
             ),
-            "gpu": "hidden from CUDA (CUDA_VISIBLE_DEVICES=-1)",
+            "gpu": gpu,
         },
         telemetry_collected=telemetry,
         isolation_summary=config.isolation.summary,

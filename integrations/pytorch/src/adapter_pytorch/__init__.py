@@ -13,6 +13,7 @@ from adapter_sdk import (
 )
 
 CAPTURE_SCRIPT = Path(__file__).with_name("capture_script.py")
+TELEMETRY_SCRIPT = Path(__file__).with_name("telemetry_script.py")
 """Runs in the target interpreter by file path. Importing this package never imports torch."""
 
 TORCH_DISTRIBUTIONS = frozenset({"torch", "pytorch-lightning", "lightning", "torchvision"})
@@ -31,7 +32,7 @@ class PyTorchAdapter:
             discover=True,
             inspect=True,
             trace=True,
-            runtime_instrumentation=False,
+            runtime_instrumentation=True,
             gradients=False,
             known_limitations=[
                 "Shapes, parameter counts and data flow need an approved inspection run; a scan"
@@ -74,4 +75,4 @@ class PyTorchAdapter:
         return StaticDiscoverer(snapshot, self._now or datetime.now(UTC)).discover()
 
 
-__all__ = ["CAPTURE_SCRIPT", "PyTorchAdapter"]
+__all__ = ["CAPTURE_SCRIPT", "TELEMETRY_SCRIPT", "PyTorchAdapter"]
