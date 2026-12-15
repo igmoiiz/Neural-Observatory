@@ -2,7 +2,9 @@ import type { Limitation, ParameterSpec, Provenance, TensorSpec } from "@neural-
 import type { ReactNode } from "react";
 import { EDGE_STYLE } from "@/lib/evidence";
 import { formatDim, limitationsFor, type Edge, type Graph, type Node } from "@/lib/graph";
+import type { ActivationPayload } from "@/lib/api-types";
 import { displayName, type VisibleEdge } from "@/lib/collapse";
+import { formatNumber } from "@/lib/training";
 import { EvidenceBadge } from "./EvidenceBadge";
 import { SourceLink } from "./SourcePanel";
 
@@ -273,6 +275,33 @@ function EdgeDetails({ graph, edge, onSelect, recordId }: { graph: Graph; edge: 
   );
 }
 
+function RuntimeSection({ activation: a }: { activation: ActivationPayload }) {
+  const s = a.summary;
+  return (
+    <section className="mb-3 rounded border-2 border-emerald-600 bg-emerald-50 p-2 text-sm" aria-label="Runtime activation">
+      <h3 className="text-xs font-bold uppercase tracking-wide">
+        <span aria-hidden="true">▶ </span>Runtime: output at step {a.step}
+      </h3>
+      <dl className="mt-1 grid grid-cols-2 gap-x-3 font-mono text-xs">
+        <dt>shape</dt>
+        <dd>[{s.shape.join(", ")}] {s.dtype}</dd>
+        <dt>mean / std</dt>
+        <dd>
+          {formatNumber(s.mean)} / {formatNumber(s.std)}
+        </dd>
+        <dt>min / max</dt>
+        <dd>
+          {formatNumber(s.min)} / {formatNumber(s.max)}
+        </dd>
+        <dt>NaN / Inf</dt>
+        <dd className={s.nan_count || s.inf_count ? "font-bold text-red-900" : ""}>
+          {s.nan_count} / {s.inf_count}
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
 /** Several recorded edges drawn as one because a block is collapsed. */
 function EdgeGroupDetails({ graph, group, onSelect }: { graph: Graph; group: VisibleEdge; onSelect: (s: Selection) => void }) {
   const label = (id: string) => {
@@ -312,16 +341,21 @@ export interface InspectorProps {
   recordId?: string;
   /** The grouped edge with this ID, if one is drawn. */
   findGroup?: (id: string) => VisibleEdge | undefined;
+  /** Latest activation summary per node ID from a matching training run. */
+  activations?: Record<string, ActivationPayload>;
 }
 
-export function Inspector({ graph, selection, onSelect, recordId, findGroup }: InspectorProps) {
+export function Inspector({ graph, selection, onSelect, recordId, findGroup, activations }: InspectorProps) {
   const node = selection?.kind === "node" ? graph.nodes.find((n) => n.id === selection.id) : undefined;
   const edge = selection?.kind === "edge" ? graph.edges.find((e) => e.id === selection.id) : undefined;
   const group = selection?.kind === "edge" && !edge ? findGroup?.(selection.id) : undefined;
   return (
     <aside aria-label="Inspector" className="h-full overflow-y-auto p-4" data-testid="inspector">
       {node ? (
-        <NodeDetails graph={graph} node={node} onSelect={onSelect} recordId={recordId} />
+        <>
+          {activations?.[node.id] ? <RuntimeSection activation={activations[node.id]!} /> : null}
+          <NodeDetails graph={graph} node={node} onSelect={onSelect} recordId={recordId} />
+        </>
       ) : edge ? (
         <EdgeDetails graph={graph} edge={edge} onSelect={onSelect} recordId={recordId} />
       ) : group ? (

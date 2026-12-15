@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
-import type { Discovery, DiscoveryReport, Disclosure, ExecutionRequest } from "@/lib/api-types";
+import type { Discovery, DiscoveryReport, Disclosure, InspectionRequest } from "@/lib/api-types";
 import { argumentTemplate, configFiles, DTYPES, initParameters, parseArguments, parseShape } from "@/lib/inspection";
 import { useCapabilities, useInterpreters } from "@/lib/queries";
 import { ErrorState } from "../states";
@@ -14,7 +14,7 @@ import { FIELD, PRIMARY } from "./ui";
 const OTHER = "__other__";
 
 interface Reviewed {
-  request: ExecutionRequest;
+  request: InspectionRequest;
   disclosure: Disclosure;
 }
 
@@ -41,7 +41,7 @@ export function InspectForm({ projectId, report, discovery }: { projectId: strin
 
   const preview = useMutation({
     mutationFn: async (): Promise<Reviewed> => {
-      const request: ExecutionRequest = {
+      const request: InspectionRequest = {
         task: "structural_inspection",
         interpreter,
         network: capabilities.data?.network_block === "enforced" ? "blocked" : "unrestricted",

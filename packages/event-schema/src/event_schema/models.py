@@ -8,7 +8,7 @@ data is reported as summaries only (Security.md §10).
 
 import math
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -20,11 +20,13 @@ from pydantic import (
     StringConstraints,
     TypeAdapter,
     field_validator,
+    model_validator,
 )
 
 from no_ir import EvidenceKind, Shape, is_readable, parse_version
 
-EVENT_SCHEMA_VERSION = "0.1.0"
+EVENT_SCHEMA_VERSION = "0.2.0"
+"""0.2.0 (additive): non-finite metric values, activations by module path."""
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
@@ -73,19 +75,25 @@ class RunStoppedPayload(_Model):
     message: str | None = None
 
 
+NonFinite = Literal["nan", "inf", "-inf"]
+"""How a diverged value is reported: JSON has no NaN or infinity."""
+
+
 class TrainingMetricsPayload(_Model):
     step: Count
     epoch: Count | None = None
-    metrics: Annotated[dict[MetricName, float], Field(min_length=1)]
+    metrics: Annotated[dict[MetricName, float | NonFinite], Field(min_length=1)]
     sampled: bool = False
     """True when the producer dropped intermediate steps (must be disclosed)."""
 
     @field_validator("metrics")
     @classmethod
-    def _all_finite(cls, value: dict[str, float]) -> dict[str, float]:
+    def _floats_finite(cls, value: dict[str, float | str]) -> dict[str, float | str]:
         for name, number in value.items():
-            if not math.isfinite(number):
-                raise ValueError(f"metric {name!r} is not finite")
+            if isinstance(number, float) and not math.isfinite(number):
+                raise ValueError(
+                    f"metric {name!r}: send non-finite values as 'nan', 'inf' or '-inf'"
+                )
         return value
 
 
@@ -107,11 +115,21 @@ class TensorSummary(_Model):
 
 
 class NodeActivationPayload(_Model):
-    graph_id: Identifier
-    node_id: Identifier
+    """Summary of one module output. Identified by a graph node, a module path, or both."""
+
+    graph_id: Identifier | None = None
+    node_id: Identifier | None = None
+    module_path: Annotated[str, StringConstraints(max_length=1000)] | None = None
+    """Qualified module path in the running model; ``""`` is the root module."""
     output_index: Count = 0
     step: Count | None = None
     summary: TensorSummary
+
+    @model_validator(mode="after")
+    def _identified(self) -> Self:
+        if self.module_path is None and (self.graph_id is None or self.node_id is None):
+            raise ValueError("give graph_id and node_id, or module_path")
+        return self
 
 
 class TraceCompletedPayload(_Model):

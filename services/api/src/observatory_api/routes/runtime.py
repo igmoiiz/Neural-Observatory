@@ -13,8 +13,15 @@ from sqlalchemy.orm import Session
 
 from observatory_api.deps import get_session
 from observatory_api.errors import ApiError, not_found
+from observatory_api.graph_store import load_graph
 from observatory_api.jobs import latest_report
-from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun, Project
+from observatory_api.orm import (
+    ExecutionApproval,
+    ExecutionEvent,
+    ExecutionRun,
+    GraphRecord,
+    Project,
+)
 from observatory_api.runtime.capabilities import IsolationCapabilities
 from observatory_api.runtime.config import (
     ConfigError,
@@ -25,6 +32,7 @@ from observatory_api.runtime.config import (
 )
 from observatory_api.runtime.interpreters import InterpreterCandidate, find_interpreters
 from observatory_api.runtime.supervisor import RunError, RunSupervisor, scrubbed_environment
+from observatory_api.runtime.telemetry import graph_mismatch
 
 router = APIRouter(tags=["runtime"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -60,6 +68,10 @@ class RunOut(BaseModel):
     stdout_tail: str | None
     stderr_tail: str | None
     graph_record_id: str | None
+    task: str
+    telemetry: dict[str, Any] | None
+    """Training runs: summary, dropped messages and changed files. The model structure is
+    left out; see ``GET /runs/{id}/activations`` for how it matches a graph."""
     """Set when an inspection run stored a graph; read it with GET /graphs/{id}."""
 
 
@@ -91,7 +103,7 @@ def _disclose(request: Request, session: Session, project_id: str, body: Executi
             project.id,
             project.root_path,
             _capabilities(request),
-            latest_report(session, project_id) if body.inspection is not None else None,
+            latest_report(session, project_id) if body.task != "environment_probe" else None,
         )
     except ConfigError as exc:
         raise ApiError(422, exc.code, str(exc)) from exc
@@ -112,10 +124,20 @@ def _approval_out(record: ExecutionApproval) -> ApprovalOut:
     )
 
 
-def _run_out(run: ExecutionRun) -> RunOut:
-    data = {c: getattr(run, c) for c in RunOut.model_fields if c != "isolation"}
+def _run_out(run: ExecutionRun, task: str) -> RunOut:
+    skip = {"isolation", "task", "telemetry"}
+    data = {c: getattr(run, c) for c in RunOut.model_fields if c not in skip}
     data["isolation"] = json.loads(run.isolation) if run.isolation else None
-    return RunOut(**data)
+    telemetry = json.loads(run.telemetry) if run.telemetry else None
+    if telemetry is not None:
+        structure = telemetry.pop("model_structure", None)
+        telemetry["model_modules"] = len(structure["modules"]) if structure else None
+    return RunOut(**data, task=task, telemetry=telemetry)
+
+
+def _task(session: Session, run: ExecutionRun) -> str:
+    approval = session.get(ExecutionApproval, run.approval_id)
+    return json.loads(approval.config)["task"] if approval else "unknown"
 
 
 @router.get("/runtime/capabilities", response_model=IsolationCapabilities)
@@ -186,7 +208,7 @@ def create_run(body: RunCreate, session: SessionDep) -> RunOut:
     run = ExecutionRun(project_id=approval.project_id, approval_id=approval.id, status="created")
     session.add(run)
     session.commit()
-    return _run_out(run)
+    return _run_out(run, _task(session, run))
 
 
 @router.get("/runs/{run_id}", response_model=RunOut)
@@ -194,7 +216,7 @@ def get_run(run_id: str, session: SessionDep) -> RunOut:
     run = session.get(ExecutionRun, run_id)
     if run is None:
         raise not_found("run", run_id)
-    return _run_out(run)
+    return _run_out(run, _task(session, run))
 
 
 @router.post("/runs/{run_id}/start", status_code=202, response_model=RunOut)
@@ -207,7 +229,7 @@ def start_run(run_id: str, request: Request, session: SessionDep) -> RunOut:
     except RunError as exc:
         raise ApiError(exc.status, exc.code, exc.message) from exc
     session.refresh(run)
-    return _run_out(run)
+    return _run_out(run, _task(session, run))
 
 
 @router.post("/runs/{run_id}/stop", status_code=202, response_model=RunOut)
@@ -217,7 +239,7 @@ def stop_run(run_id: str, request: Request, session: SessionDep) -> RunOut:
         raise not_found("run", run_id)
     if not _supervisor(request).stop(run_id):
         raise ApiError(409, "run_not_active", f"run is {run.status}")
-    return _run_out(run)
+    return _run_out(run, _task(session, run))
 
 
 @router.get("/runs/{run_id}/events", response_model=EventsPage)
@@ -225,22 +247,85 @@ def run_events(
     run_id: str,
     session: SessionDep,
     after: Annotated[int, Query(ge=-1)] = -1,
-    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 100,
+    type: Annotated[str | None, Query(max_length=64)] = None,
 ) -> EventsPage:
-    """Events with sequence > ``after`` (replay after reconnect)."""
+    """Events with sequence > ``after`` (replay after reconnect), optionally of one type."""
     if session.get(ExecutionRun, run_id) is None:
         raise not_found("run", run_id)
-    rows = list(
-        session.scalars(
-            select(ExecutionEvent)
-            .where(ExecutionEvent.run_id == run_id, ExecutionEvent.sequence > after)
-            .order_by(ExecutionEvent.sequence)
-            .limit(limit + 1)
-        )
+    query = select(ExecutionEvent).where(
+        ExecutionEvent.run_id == run_id, ExecutionEvent.sequence > after
     )
+    if type is not None:
+        query = query.where(ExecutionEvent.type == type)
+    rows = list(session.scalars(query.order_by(ExecutionEvent.sequence).limit(limit + 1)))
     more = len(rows) > limit
     rows = rows[:limit]
     return EventsPage(
         items=[json.loads(r.payload) for r in rows],
         next_after=rows[-1].sequence if more else None,
     )
+
+
+class ActivationOverlay(BaseModel):
+    matches: bool
+    reason: str | None
+    """Why the run's activations cannot be drawn on this graph."""
+    nodes: dict[str, dict[str, Any]]
+    """Graph node ID -> latest ``node.activation`` payload for that module."""
+
+
+@router.get("/projects/{project_id}/runs", response_model=list[RunOut])
+def project_runs(
+    project_id: str, session: SessionDep, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[RunOut]:
+    """Most recent runs first."""
+    _project(session, project_id)
+    runs = session.scalars(
+        select(ExecutionRun)
+        .where(ExecutionRun.project_id == project_id)
+        .order_by(ExecutionRun.created_at.desc(), ExecutionRun.id.desc())
+        .limit(limit)
+    )
+    return [_run_out(run, _task(session, run)) for run in runs]
+
+
+@router.get("/runs/{run_id}/activations", response_model=ActivationOverlay)
+def run_activations(
+    run_id: str, graph: Annotated[str, Query(min_length=1)], session: SessionDep
+) -> ActivationOverlay:
+    """Latest activation summaries of a training run, placed on a stored graph only if the
+    running model has exactly the graph's modules, types and parameter shapes."""
+    run = session.get(ExecutionRun, run_id)
+    if run is None:
+        raise not_found("run", run_id)
+    record = session.get(GraphRecord, graph)
+    if record is None:
+        raise not_found("graph", graph)
+    if record.project_id != run.project_id:
+        return ActivationOverlay(
+            matches=False, reason="the graph belongs to another project", nodes={}
+        )
+    telemetry = json.loads(run.telemetry) if run.telemetry else None
+    if telemetry is None:
+        reason = "the run has not finished" if run.finished_at is None else "not a training run"
+        return ActivationOverlay(matches=False, reason=reason, nodes={})
+    stored = load_graph(record)
+    approval = session.get(ExecutionApproval, run.approval_id)
+    training = json.loads(approval.config).get("training") if approval else None
+    reason = graph_mismatch(telemetry, stored, training["script_path"] if training else None)
+    if reason is not None:
+        return ActivationOverlay(matches=False, reason=reason, nodes={})
+    by_path = {n.qualified_path: n.id for n in stored.nodes if n.kind.value == "module"}
+    latest: dict[str, dict[str, Any]] = {}
+    events = session.scalars(
+        select(ExecutionEvent)
+        .where(ExecutionEvent.run_id == run_id, ExecutionEvent.type == "node.activation")
+        .order_by(ExecutionEvent.sequence)
+    )
+    for event in events:
+        payload = json.loads(event.payload)["payload"]
+        node = by_path.get(payload.get("module_path"))
+        if node is not None:
+            latest[node] = payload
+    return ActivationOverlay(matches=True, reason=None, nodes=latest)

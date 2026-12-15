@@ -4,7 +4,7 @@ A local-first platform that connects to AI/ML repositories, discovers
 models and pipelines, reconstructs evidence-backed architectures, and
 visualizes model structure and observed execution.
 
-**Status:** MVP flow complete (W4). Done so far:
+**Status:** W5 complete: training telemetry. Done so far:
 
 - the NO-IR schema (`packages/no-ir`);
 - runtime events (`packages/event-schema`);
@@ -12,6 +12,7 @@ visualizes model structure and observed execution.
 - a safe repository scanner and PyTorch static discovery;
 - approved, isolated runs through a runtime agent (trusted code only);
 - structural inspection and tracing of PyTorch models into NO-IR graphs;
+- live training telemetry from a project's own training script;
 - a web UI (`apps/web`) to scan, approve, run and explore graphs down to source, with TypeScript types
   generated from NO-IR (`packages/frontend-types`).
 

@@ -107,6 +107,11 @@ Before runtime analysis, show:
   - config files must be regular, non-sensitive files inside the project;
   - the capture file is size-limited, validated and normalized on the server;
   - checkpoints are not loaded, tensor values are not recorded, and CUDA devices are hidden from the run.
+- Training runs (W5) execute a script that the scan found, with an argument list shown in full. No shell is involved.
+  - A step limit stops the run cleanly. Stop and the time limit kill it, and the disclosure says a file may be left half written.
+  - Files the run creates, changes or deletes in the project are listed afterwards, from directory metadata only.
+  - The GPU stays hidden unless the approval allows it. GPU memory is not limited.
+  - Telemetry is rate-limited at the source and again by the supervisor.
 - The web UI sends the hash of the configuration it displayed. If a config file, the scan or the machine's isolation changed since, the approval is refused and must be reviewed again.
 - Project source is served only through a stored graph, and only for files its provenance references. Sensitive names and symlinks are refused.
 
