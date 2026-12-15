@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 from pydantic import ValidationError
@@ -30,6 +31,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from event_schema import (
     EnvironmentInfo,
+    GenerationStep,
+    GenerationStepPayload,
+    NodeActivation,
+    NodeActivationPayload,
     RunStarted,
     RunStartedPayload,
     RunStopped,
@@ -39,19 +44,31 @@ from event_schema import (
     TraceCompletedPayload,
     TraceFailed,
     TraceFailedPayload,
+    TrainingMetrics,
+    TrainingMetricsPayload,
 )
 from no_ir import ArchitectureGraph
 from observatory_api.errors import ApiError
 from observatory_api.graph_store import save_graph
 from observatory_api.orm import ExecutionApproval, ExecutionEvent, ExecutionRun
+from observatory_api.runtime.artifacts import store_artifact
 from observatory_api.runtime.capabilities import IsolationCapabilities
 from observatory_api.runtime.config import ExecutionConfig, NetworkPolicy
+from observatory_api.runtime.file_changes import diff_files, snapshot_files
+from observatory_api.runtime.telemetry import GenerationSummary, ModelStructure, TelemetrySummary
 
 log = logging.getLogger("observatory_api.runtime")
 
 TAIL_BYTES = 64 * 1024
 MAX_OUTPUT_BYTES = 32 * 1024 * 1024
-MAX_EVENTS_BYTES = 16 * 1024 * 1024
+MAX_EVENTS_BYTES = 512 * 1024 * 1024
+"""Total agent output allowed per run; telemetry is rate-limited well below this."""
+READ_CHUNK_BYTES = 4 * 1024 * 1024
+MESSAGES_PER_SECOND = 40.0
+MESSAGE_BURST = 200.0
+RATE_LIMITED = frozenset({"training_step", "activation", "generation_step"})
+"""Telemetry beyond the rate limit is dropped and counted, never fatal."""
+PROGRESS_SECONDS = 2.0
 MAX_EVENT_LINE_BYTES = 64 * 1024
 MAX_CAPTURE_BYTES = 64 * 1024 * 1024
 MAX_PROTOCOL_ERRORS = 20
@@ -69,6 +86,23 @@ _WINDOWS_ENV_KEEP = (
     "PROCESSOR_ARCHITECTURE",
     "OS",
 )
+
+
+class _RateLimit:
+    """Token bucket: ``rate`` messages per second, bursts of up to ``burst``."""
+
+    def __init__(self, rate: float, burst: float) -> None:
+        self.rate, self.burst, self.tokens = rate, burst, burst
+        self.at = time.monotonic()
+
+    def take(self) -> bool:
+        now = time.monotonic()
+        self.tokens = min(self.burst, self.tokens + (now - self.at) * self.rate)
+        self.at = now
+        if self.tokens < 1:
+            return False
+        self.tokens -= 1
+        return True
 
 
 class RunError(Exception):
@@ -303,28 +337,42 @@ class RunSupervisor:
         events_file = run_dir / "events.jsonl"
         events_file.touch()
         capture_file = run_dir / "capture.json"
-        paths = {"{events_file}": str(events_file), "{capture_file}": str(capture_file)}
+        artifact_file = run_dir / "artifact.json"
+        paths = {
+            "{events_file}": str(events_file),
+            "{capture_file}": str(capture_file),
+            "{artifact_file}": str(artifact_file),
+        }
         argv = [paths.get(part, part) for part in config.command]
         sequence = 0
         stdout, stderr = _Tail(), _Tail()
         protocol_errors: list[str] = []
         reason, error_code, exit_code = StopReason.COMPLETED, None, None
+        batch: list[ExecutionEvent] = []
+        telemetry: dict[str, Any] = {"dropped_messages": 0}
+        budget = _RateLimit(MESSAGES_PER_SECOND, MESSAGE_BURST)
 
         def emit(event) -> None:
             nonlocal sequence
-            with self._factory() as s:
-                s.add(
-                    ExecutionEvent(
-                        run_id=run_id,
-                        sequence=event.sequence,
-                        event_id=str(event.event_id),
-                        type=event.type,
-                        timestamp=event.timestamp,
-                        payload=event.model_dump_json(),
-                    )
+            batch.append(
+                ExecutionEvent(
+                    run_id=run_id,
+                    sequence=event.sequence,
+                    event_id=str(event.event_id),
+                    type=event.type,
+                    timestamp=event.timestamp,
+                    payload=event.model_dump_json(),
                 )
-                s.commit()
+            )
             sequence += 1
+
+        def flush() -> None:
+            """One commit per poll, not one per event."""
+            if batch:
+                with self._factory() as s:
+                    s.add_all(batch)
+                    s.commit()
+                batch.clear()
 
         def envelope() -> dict:
             return dict(
@@ -335,31 +383,79 @@ class RunSupervisor:
                 timestamp=datetime.now(UTC),
             )
 
+        def on_environment(payload: dict) -> None:
+            environment = EnvironmentInfo(
+                interpreter=str(payload["interpreter"]),
+                python_version=str(payload["python_version"]),
+                frameworks={str(k): str(v) for k, v in dict(payload["frameworks"]).items()},
+            )
+            emit(
+                RunStarted(
+                    **envelope(),
+                    payload=RunStartedPayload(
+                        approval_id=approval_id,
+                        command=argv,
+                        working_dir=config.working_dir,
+                        environment=environment,
+                    ),
+                )
+            )
+
+        def on_training_step(payload: dict) -> None:
+            emit(
+                TrainingMetrics(
+                    **envelope(), payload=TrainingMetricsPayload.model_validate(payload)
+                )
+            )
+
+        def on_activation(payload: dict) -> None:
+            emit(
+                NodeActivation(**envelope(), payload=NodeActivationPayload.model_validate(payload))
+            )
+
+        def on_structure(payload: dict) -> None:
+            if "model_structure" in telemetry:
+                raise ValueError("model_structure sent twice")
+            telemetry["model_structure"] = ModelStructure.model_validate(payload).model_dump()
+
+        def on_summary(payload: dict) -> None:
+            telemetry["summary"] = TelemetrySummary.model_validate(payload).model_dump()
+
+        def on_generation_step(payload: dict) -> None:
+            emit(
+                GenerationStep(**envelope(), payload=GenerationStepPayload.model_validate(payload))
+            )
+
+        def on_generation_summary(payload: dict) -> None:
+            telemetry["summary"] = GenerationSummary.model_validate(payload).model_dump()
+
+        handlers: dict[str, Callable[[dict], None]] = {"environment": on_environment}
+        if config.training is not None:
+            handlers |= {
+                "training_step": on_training_step,
+                "activation": on_activation,
+                "model_structure": on_structure,
+                "telemetry_summary": on_summary,
+            }
+        if config.generation is not None:
+            handlers |= {
+                "generation_step": on_generation_step,
+                "generation_summary": on_generation_summary,
+            }
+
         def handle_message(line: bytes) -> None:
             if len(line) > MAX_EVENT_LINE_BYTES:
                 protocol_errors.append("oversized message")
                 return
             try:
                 message = json.loads(line)
-                if not isinstance(message, dict) or message.get("type") != "environment":
-                    raise ValueError(f"unsupported message type {message.get('type')!r}")
-                payload = message.get("payload") or {}
-                environment = EnvironmentInfo(
-                    interpreter=str(payload["interpreter"]),
-                    python_version=str(payload["python_version"]),
-                    frameworks={str(k): str(v) for k, v in dict(payload["frameworks"]).items()},
-                )
-                emit(
-                    RunStarted(
-                        **envelope(),
-                        payload=RunStartedPayload(
-                            approval_id=approval_id,
-                            command=argv,
-                            working_dir=config.working_dir,
-                            environment=environment,
-                        ),
-                    )
-                )
+                if not isinstance(message, dict) or message.get("type") not in handlers:
+                    kind = message.get("type") if isinstance(message, dict) else None
+                    raise ValueError(f"unsupported message type {kind!r}")
+                if message["type"] in RATE_LIMITED and not budget.take():
+                    telemetry["dropped_messages"] += 1
+                    return
+                handlers[message["type"]](message.get("payload") or {})
             except (ValueError, KeyError, TypeError, ValidationError) as exc:
                 protocol_errors.append(f"{type(exc).__name__}: {str(exc)[:200]}")
 
@@ -382,8 +478,11 @@ class RunSupervisor:
 
         proc = None
         failure_message: str | None = None
+        before = snapshot_files(config.project_root) if config.script_run is not None else None
         try:
             env = scrubbed_environment(config.interpreter, run_dir)
+            if config.script_run is not None and config.script_run.allow_gpu:
+                del env["CUDA_VISIBLE_DEVICES"]
             proc = _Process(config, argv, env)
             self._set(run_id, status="running")
             drains = [
@@ -394,11 +493,12 @@ class RunSupervisor:
                 t.start()
             deadline = time.monotonic() + config.timeout_seconds
             offset, pending, events_bytes = 0, b"", 0
+            next_progress = time.monotonic() + PROGRESS_SECONDS
             while True:
                 exited = proc.proc.poll() is not None
                 with events_file.open("rb") as fh:
                     fh.seek(offset)
-                    chunk = fh.read(MAX_EVENTS_BYTES)
+                    chunk = fh.read(READ_CHUNK_BYTES)
                 offset += len(chunk)
                 events_bytes += len(chunk)
                 pending += chunk
@@ -406,6 +506,11 @@ class RunSupervisor:
                 for line in lines:
                     if line.strip():
                         handle_message(line)
+                flush()
+                if time.monotonic() >= next_progress:
+                    # Live output for long runs; the final values are written at the end.
+                    self._set(run_id, stdout_tail=stdout.text(), stderr_tail=stderr.text())
+                    next_progress = time.monotonic() + PROGRESS_SECONDS
                 if (
                     events_bytes > MAX_EVENTS_BYTES
                     or stdout.total + stderr.total > MAX_OUTPUT_BYTES
@@ -417,8 +522,9 @@ class RunSupervisor:
                     reason = StopReason.CANCELLED
                 elif time.monotonic() > deadline:
                     reason, error_code = StopReason.TIMEOUT, "timeout"
-                elif not exited:
-                    time.sleep(POLL_SECONDS)
+                elif not exited or chunk:
+                    if not chunk:
+                        time.sleep(POLL_SECONDS)
                     continue
                 break
             proc.kill_tree()
@@ -452,6 +558,17 @@ class RunSupervisor:
         finally:
             if proc is not None:
                 proc.close()
+            if config.generation is not None:
+                try:
+                    store_artifact(self._factory, run_id, "attention", artifact_file)
+                except (OSError, ValueError, ValidationError):
+                    log.exception("run %s: attention maps could not be stored", run_id)
+                    telemetry["attention_error"] = "the attention maps could not be read"
+            if before is not None:
+                try:
+                    telemetry["files_changed"] = diff_files(before, config.project_root)
+                except OSError:
+                    log.exception("run %s: could not list changed files", run_id)
             message = failure_message or "; ".join(protocol_errors[:5]) or None
             try:
                 emit(
@@ -462,6 +579,7 @@ class RunSupervisor:
                         ),
                     )
                 )
+                flush()
             finally:
                 status = {
                     StopReason.COMPLETED: "succeeded",
@@ -478,6 +596,7 @@ class RunSupervisor:
                     error_message=message,
                     stdout_tail=stdout.text(),
                     stderr_tail=stderr.text(),
+                    telemetry=json.dumps(telemetry) if config.script_run is not None else None,
                 )
                 shutil.rmtree(run_dir, ignore_errors=True)
                 with self._lock:

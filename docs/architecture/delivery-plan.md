@@ -14,6 +14,8 @@ date and a scope cut, and runs two tracks in parallel from week 2.
 |---|---|
 | 0–2 Foundation and NO-IR | Merged in PR #1 and PR #2 |
 | 1 Contracts | Event schema and API skeleton, merged in PR #3 |
+| 10 Transformer explorer (W6) | Built 2026-12-15 on fixtures. The AtlasLLM generation run awaits the owner's approval (its tokenizer needs the `tokenizers` package) |
+| 9 Runtime instrumentation and training telemetry (W5) | Built 2026-12-15 on fixtures. AtlasLLM training awaits the owner's approval |
 | 7b and 8 Collapsible graph, source mapping and browser flow (W4) | Built 2026-12-12: the MVP flow works end to end |
 | 6 Structural inspection (W3) | Merged in PR #8. AtlasLLM inspected at commit `d579d537` with `configs/debug.yaml`: 122 nodes, 124 edges and 232,064 parameters, checked by hand. The graph is kept locally, not in this public repository |
 | 7a Web graph viewer (UI W2) | Merged in PR #6 |

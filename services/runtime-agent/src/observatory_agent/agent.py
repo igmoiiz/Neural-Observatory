@@ -15,11 +15,13 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import platform
+import runpy
 import sys
 from importlib import metadata
 
-AGENT_VERSION = "0.2.0"
+AGENT_VERSION = "0.3.0"
 PROBED_DISTRIBUTIONS = (
     "torch",
     "transformers",
@@ -37,8 +39,13 @@ class Channel:
         self._file = open(path, "a", encoding="utf-8")  # noqa: SIM115
 
     def send(self, message_type: str, payload: dict) -> None:
-        self._file.write(json.dumps({"type": message_type, "payload": payload}) + "\n")
-        self._file.flush()
+        """Never raises: telemetry must not break the code it observes."""
+        try:
+            line = json.dumps({"type": message_type, "payload": payload}, allow_nan=False)
+            self._file.write(line + "\n")
+            self._file.flush()
+        except (TypeError, ValueError, OSError):
+            pass
 
     def close(self) -> None:
         self._file.close()
@@ -63,7 +70,7 @@ def probe_environment() -> dict:
     }
 
 
-TASKS = ("environment_probe", "structural_inspection")
+TASKS = ("environment_probe", "structural_inspection", "training_run", "generation_trace")
 
 
 def structural_inspection(args: argparse.Namespace) -> None:
@@ -76,6 +83,42 @@ def structural_inspection(args: argparse.Namespace) -> None:
     module.run(json.loads(args.recipe), args.capture_file)
 
 
+def script_run(args: argparse.Namespace, channel: Channel) -> int:
+    """Run a project script as ``__main__`` with the adapter's observer installed.
+
+    Used by ``training_run`` and ``generation_trace``. The script's own exit code is
+    returned. Stopping at the approved limit is a clean exit (0) reported through
+    the observer's summary.
+    """
+    recipe = json.loads(args.recipe)
+    spec = importlib.util.spec_from_file_location("observatory_observer", args.telemetry_script)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("telemetry script could not be loaded")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    script = os.path.join(recipe["project_root"], *recipe["script_path"].split("/"))
+    # ``python -I`` leaves the project off sys.path; add only the approved import root.
+    sys.path.insert(0, recipe["import_root"])
+    sys.argv = [script, *recipe["arguments"]]
+    exit_code = 0
+
+    def train() -> None:
+        nonlocal exit_code
+        try:
+            runpy.run_path(script, run_name="__main__")
+        except SystemExit as exc:
+            code = exc.code
+            exit_code = code if isinstance(code, int) else (0 if code is None else 1)
+            if code is not None and not isinstance(code, int):
+                sys.stderr.write(f"{code}\n")
+
+    if args.task == "generation_trace":
+        module.run(recipe, channel.send, train, args.artifact_file)
+    else:
+        module.run(recipe, channel.send, train)
+    return exit_code
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="observatory-agent")
     parser.add_argument("--task", required=True, choices=TASKS)
@@ -83,15 +126,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--capture-script")
     parser.add_argument("--capture-file")
     parser.add_argument("--recipe")
+    parser.add_argument("--telemetry-script")
+    parser.add_argument("--artifact-file")
     args = parser.parse_args(argv)
     inspecting = args.task == "structural_inspection"
     if inspecting and not (args.capture_script and args.capture_file and args.recipe):
         parser.error("structural_inspection needs --capture-script, --capture-file and --recipe")
+    if args.task == "training_run" and not (args.telemetry_script and args.recipe):
+        parser.error("training_run needs --telemetry-script and --recipe")
+    if args.task == "generation_trace" and not (
+        args.telemetry_script and args.recipe and args.artifact_file
+    ):
+        parser.error("generation_trace needs --telemetry-script, --recipe and --artifact-file")
     channel = Channel(args.events_file)
     try:
         channel.send("environment", probe_environment())
         if inspecting:
             structural_inspection(args)
+        if args.task in ("training_run", "generation_trace"):
+            return script_run(args, channel)
     finally:
         channel.close()
     return 0

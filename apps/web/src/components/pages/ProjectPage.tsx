@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useProject, useProjectGraphs } from "@/lib/queries";
+import { RunsList } from "../inspect/RunsList";
 import { ScanPanel } from "../inspect/ScanPanel";
 import { EmptyState, ErrorState, LoadingState } from "../states";
 
@@ -23,6 +24,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       <h1 className="text-xl font-semibold">{project.data?.name ?? "Project"}</h1>
       {project.data ? <p className="mb-4 font-mono text-xs text-stone-600">{project.data.root_path}</p> : null}
       <ScanPanel projectId={projectId} />
+      <h2 className="mb-2 mt-8 text-base font-semibold">Runs</h2>
+      <RunsList projectId={projectId} />
       <h2 className="mb-2 mt-8 text-base font-semibold">Architecture graphs</h2>
       {graphs.isPending ? (
         <LoadingState label="Loading graphs…" />

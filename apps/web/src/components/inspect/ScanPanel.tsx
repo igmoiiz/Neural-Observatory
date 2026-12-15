@@ -8,6 +8,7 @@ import { modelChoices } from "@/lib/inspection";
 import { useScan } from "@/lib/queries";
 import { ErrorState, LoadingState } from "../states";
 import { InspectForm } from "./InspectForm";
+import { TrainForm } from "./TrainForm";
 import { SECONDARY } from "./ui";
 
 function Models({ projectId, report }: { projectId: string; report: DiscoveryReport }) {
@@ -87,6 +88,21 @@ export function ScanPanel({ projectId }: { projectId: string }) {
             {report.summary.truncated ? " · stopped at a size limit, so results are partial" : ""}
           </p>
           <Models key={report.scanned_at} projectId={projectId} report={report} />
+          <details className="mt-6" data-testid="train-section">
+            <summary className="cursor-pointer text-base font-semibold">Train and observe</summary>
+            <p className="mt-1 text-xs text-stone-700">
+              Runs one of the project&apos;s scripts with hooks that report training metrics and activation summaries.
+            </p>
+            <TrainForm key={report.scanned_at} projectId={projectId} report={report} />
+          </details>
+          <details className="mt-3" data-testid="generate-section">
+            <summary className="cursor-pointer text-base font-semibold">Generate and observe</summary>
+            <p className="mt-1 text-xs text-stone-700">
+              Runs one of the project&apos;s generation scripts and records each model call, the cache it returns, its
+              next-token probabilities and attention maps.
+            </p>
+            <TrainForm key={`g${report.scanned_at}`} projectId={projectId} report={report} mode="generation" />
+          </details>
         </>
       ) : null}
     </section>

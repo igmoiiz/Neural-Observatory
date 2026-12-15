@@ -21,6 +21,7 @@ interface ReviewProps {
 /** Everything the API disclosed, before anything runs. Nothing is pre-approved. */
 export function ApprovalReview({ disclosure: d, busy, onApprove, onCancel }: ReviewProps) {
   const recipe = d.config.recipe;
+  const training = d.config.training ?? d.config.generation;
   return (
     <section
       aria-labelledby="review-heading"
@@ -52,6 +53,27 @@ export function ApprovalReview({ disclosure: d, busy, onApprove, onCancel }: Rev
             </Row>
             <Row label="Example inputs">
               <code className="text-xs">{JSON.stringify(recipe.inputs)}</code>
+            </Row>
+          </>
+        ) : null}
+        {training ? (
+          <>
+            <Row label="Script">
+              <code className="text-xs">{training.script_path}</code>
+            </Row>
+            <Row label="Arguments">
+              {training.arguments.length === 0
+                ? "none"
+                : training.arguments.map((a, i) => (
+                    <code key={i} className="mr-1 rounded bg-stone-100 px-1 text-xs">
+                      {a}
+                    </code>
+                  ))}
+            </Row>
+            <Row label="Limit">
+              {"stop_after_steps" in training
+                ? `${training.stop_after_steps ?? "no"} optimizer steps`
+                : `${training.max_model_calls ?? "no"} model calls`}
             </Row>
           </>
         ) : null}

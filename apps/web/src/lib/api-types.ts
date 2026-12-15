@@ -80,7 +80,7 @@ export interface IsolationCapabilities {
   network_block: "enforced" | "not_enforced";
 }
 
-export interface ExecutionRequest {
+export interface InspectionRequest {
   task: "structural_inspection";
   interpreter: string;
   network: "blocked" | "unrestricted";
@@ -93,12 +93,46 @@ export interface ExecutionRequest {
   };
 }
 
+export interface TrainingRequest {
+  task: "training_run";
+  interpreter: string;
+  network: "blocked" | "unrestricted";
+  timeout_seconds: number;
+  training: {
+    script_path: string;
+    arguments: string[];
+    stop_after_steps: number | null;
+    activation_every: number;
+    allow_gpu: boolean;
+  };
+}
+
+export interface GenerationRequest {
+  task: "generation_trace";
+  interpreter: string;
+  network: "blocked" | "unrestricted";
+  timeout_seconds: number;
+  generation: {
+    script_path: string;
+    arguments: string[];
+    max_model_calls: number | null;
+    attention_calls: number;
+    top_k: number;
+    allow_gpu: boolean;
+    vocab_file: string | null;
+  };
+}
+
+export type ExecutionRequest = InspectionRequest | TrainingRequest | GenerationRequest;
+
 /** What Security.md §5 requires the user to see before approving. */
 export interface Disclosure {
   config: {
     interpreter: string;
     working_dir: string;
     recipe: { module: string; class_name: string; arguments: unknown; inputs: unknown; device: string } | null;
+    training: { script_path: string; arguments: string[]; stop_after_steps: number | null; allow_gpu: boolean } | null;
+    generation: { script_path: string; arguments: string[]; max_model_calls: number | null; allow_gpu: boolean } | null;
   };
   config_hash: string;
   task_description: string;
@@ -118,6 +152,71 @@ export interface RunOut {
   error_message: string | null;
   stderr_tail: string | null;
   graph_record_id: string | null;
+  project_id: string;
+  task: string;
+  created_at: string;
+  finished_at: string | null;
+  stdout_tail: string | null;
+  telemetry: RunTelemetry | null;
+}
+
+export interface RunTelemetry {
+  summary?: {
+    model_calls?: number;
+    optimizer_steps?: number;
+    metric_messages: number;
+    hook_seconds: number;
+    wall_seconds: number;
+    stopped_at_limit: boolean;
+  };
+  dropped_messages: number;
+  model_modules: number | null;
+  files_changed?: {
+    created: string[];
+    modified: string[];
+    deleted: string[];
+    counts: { created: number; modified: number; deleted: number };
+    truncated: boolean;
+  };
+}
+
+/** A metric value; diverged values arrive as strings because JSON has no NaN. */
+export type MetricValue = number | "nan" | "inf" | "-inf";
+
+export interface TensorSummary {
+  shape: (number | string | null)[];
+  dtype: string;
+  numel: number;
+  min?: number | null;
+  max?: number | null;
+  mean?: number | null;
+  std?: number | null;
+  nan_count: number;
+  inf_count: number;
+}
+
+export interface RunEvent {
+  sequence: number;
+  type: string;
+  timestamp: string;
+  payload: Record<string, unknown>;
+}
+
+export interface EventsPage {
+  items: RunEvent[];
+  next_after: number | null;
+}
+
+export interface ActivationPayload {
+  module_path: string;
+  step: number;
+  summary: TensorSummary;
+}
+
+export interface ActivationOverlay {
+  matches: boolean;
+  reason: string | null;
+  nodes: Record<string, ActivationPayload>;
 }
 
 export interface SourceFile {

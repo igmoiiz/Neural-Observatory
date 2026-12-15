@@ -8,7 +8,7 @@ data is reported as summaries only (Security.md §10).
 
 import math
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -20,11 +20,13 @@ from pydantic import (
     StringConstraints,
     TypeAdapter,
     field_validator,
+    model_validator,
 )
 
 from no_ir import EvidenceKind, Shape, is_readable, parse_version
 
-EVENT_SCHEMA_VERSION = "0.1.0"
+EVENT_SCHEMA_VERSION = "0.3.0"
+"""0.2.0: non-finite metric values, activations by module path. 0.3.0: generation steps."""
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=256)]
 NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
@@ -73,19 +75,25 @@ class RunStoppedPayload(_Model):
     message: str | None = None
 
 
+NonFinite = Literal["nan", "inf", "-inf"]
+"""How a diverged value is reported: JSON has no NaN or infinity."""
+
+
 class TrainingMetricsPayload(_Model):
     step: Count
     epoch: Count | None = None
-    metrics: Annotated[dict[MetricName, float], Field(min_length=1)]
+    metrics: Annotated[dict[MetricName, float | NonFinite], Field(min_length=1)]
     sampled: bool = False
     """True when the producer dropped intermediate steps (must be disclosed)."""
 
     @field_validator("metrics")
     @classmethod
-    def _all_finite(cls, value: dict[str, float]) -> dict[str, float]:
+    def _floats_finite(cls, value: dict[str, float | str]) -> dict[str, float | str]:
         for name, number in value.items():
-            if not math.isfinite(number):
-                raise ValueError(f"metric {name!r} is not finite")
+            if isinstance(number, float) and not math.isfinite(number):
+                raise ValueError(
+                    f"metric {name!r}: send non-finite values as 'nan', 'inf' or '-inf'"
+                )
         return value
 
 
@@ -107,11 +115,50 @@ class TensorSummary(_Model):
 
 
 class NodeActivationPayload(_Model):
-    graph_id: Identifier
-    node_id: Identifier
+    """Summary of one module output. Identified by a graph node, a module path, or both."""
+
+    graph_id: Identifier | None = None
+    node_id: Identifier | None = None
+    module_path: Annotated[str, StringConstraints(max_length=1000)] | None = None
+    """Qualified module path in the running model; ``""`` is the root module."""
     output_index: Count = 0
     step: Count | None = None
     summary: TensorSummary
+
+    @model_validator(mode="after")
+    def _identified(self) -> Self:
+        if self.module_path is None and (self.graph_id is None or self.node_id is None):
+            raise ValueError("give graph_id and node_id, or module_path")
+        return self
+
+
+class TokenProbability(_Model):
+    token_id: Count
+    probability: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class CacheTensor(_Model):
+    path: Annotated[str, StringConstraints(max_length=200)]
+    """Position in the structure the model returned, e.g. ``output[1][0][0]``."""
+    shape: Shape
+    dtype: NonEmptyStr
+    bytes: Count
+
+
+class GenerationStepPayload(_Model):
+    """One call of the model during generation, as observed by hooks.
+
+    ``top`` is a plain softmax over the returned logits at the last position,
+    before any temperature, top-k/top-p or other sampling the project applies.
+    """
+
+    call: Annotated[int, Strict(), Field(ge=1)]
+    input_shape: Shape | None = None
+    last_input_ids: Annotated[list[Count], Field(max_length=16)] = Field(default_factory=list)
+    cache_tensors: Annotated[list[CacheTensor], Field(max_length=256)] = Field(default_factory=list)
+    logits_shape: Shape | None = None
+    top: Annotated[list[TokenProbability], Field(max_length=50)] = Field(default_factory=list)
+    non_finite_logits: bool = False
 
 
 class TraceCompletedPayload(_Model):
@@ -172,6 +219,12 @@ class NodeActivation(_EventBase):
     payload: NodeActivationPayload
 
 
+class GenerationStep(_EventBase):
+    type: Literal["generation.step"] = "generation.step"
+    evidence: Literal[EvidenceKind.RUNTIME] = EvidenceKind.RUNTIME
+    payload: GenerationStepPayload
+
+
 class TraceCompleted(_EventBase):
     type: Literal["trace.completed"] = "trace.completed"
     evidence: Literal[EvidenceKind.TRACED] = EvidenceKind.TRACED
@@ -185,7 +238,13 @@ class TraceFailed(_EventBase):
 
 
 Event = Annotated[
-    RunStarted | RunStopped | TrainingMetrics | NodeActivation | TraceCompleted | TraceFailed,
+    RunStarted
+    | RunStopped
+    | TrainingMetrics
+    | NodeActivation
+    | GenerationStep
+    | TraceCompleted
+    | TraceFailed,
     Field(discriminator="type"),
 ]
 

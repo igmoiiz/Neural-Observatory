@@ -59,6 +59,18 @@ VALID = [
     ("node.activation", ACTIVATION),
     ("trace.completed", {"graph_id": "g-1", "is_complete": False, "limitation_count": 2}),
     ("trace.failed", {"error_code": "fx_unsupported", "message": "dynamic control flow"}),
+    (
+        "generation.step",
+        {
+            "call": 2,
+            "input_shape": [1, 1],
+            "last_input_ids": [14],
+            "cache_tensors": [
+                {"path": "output[1][0][0]", "shape": [1, 2, 4, 8], "dtype": "float32", "bytes": 256}
+            ],
+            "top": [{"token_id": 14, "probability": 0.19}],
+        },
+    ),
 ]
 
 
@@ -104,7 +116,7 @@ def test_payload_must_match_type():
         {"timestamp": "2026-12-07T12:00:00"},
         {"run_id": "not-a-uuid"},
         {"project_id": ""},
-        {"schema_version": "0.2.0"},
+        {"schema_version": "0.4.0"},
         {"schema_version": "1.0.0"},
         {"extra_field": 1},
     ],
@@ -114,7 +126,30 @@ def test_malformed_envelopes_rejected(overrides):
         EVENT_ADAPTER.validate_python(envelope("training.metrics", METRICS, **overrides))
 
 
-@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_non_finite_metrics_are_reported_as_strings(value):
+    payload = {"step": 1, "metrics": {"loss": value, "lr": 0.1}}
+    event = EVENT_ADAPTER.validate_python(envelope("training.metrics", payload))
+    assert event.payload.metrics == {"loss": value, "lr": 0.1}
+    assert EVENT_ADAPTER.validate_json(EVENT_ADAPTER.dump_json(event)) == event
+
+
+def test_activation_by_module_path():
+    payload = {"module_path": "blocks.0.attn", "step": 3, "summary": ACTIVATION["summary"]}
+    event = EVENT_ADAPTER.validate_python(envelope("node.activation", payload))
+    assert event.payload.module_path == "blocks.0.attn" and event.payload.node_id is None
+    with pytest.raises(ValidationError):
+        EVENT_ADAPTER.validate_python(
+            envelope("node.activation", {"step": 3, "summary": ACTIVATION["summary"]})
+        )
+
+
+def test_older_events_are_still_readable():
+    old = envelope("training.metrics", METRICS, schema_version="0.1.0")
+    assert EVENT_ADAPTER.validate_python(old).schema_version == "0.1.0"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "NaN", "infinity"])
 def test_metrics_must_be_finite(bad):
     payload = {"step": 1, "metrics": {"loss": bad}}
     with pytest.raises(ValidationError):
